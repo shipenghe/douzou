@@ -27,10 +27,11 @@ header {
   margin-bottom: 30px;
 }
 header img {
+  flex: none;
   width: 48px;
   height: 48px;
   border-radius: 15px;
-  background: #242326;
+  object-fit: contain;
 }
 .settings-title {
   flex: 1;

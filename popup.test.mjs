@@ -39,7 +39,7 @@ function fixture(
   let previewHandler = async () => ({ ok: true, selection: null })
   const chrome = {
     runtime: {
-      getManifest: () => ({ version: '0.1.0' }),
+      getManifest: () => ({ version: '0.1.1' }),
       async openOptionsPage() { calls.push('OPEN_OPTIONS') },
       async sendMessage(message) {
         calls.push(message.kind)
@@ -97,13 +97,13 @@ const selection = {
 
 test('popup has no receiving-canvas controls', () => {
   assert.doesNotMatch(html, /画布|target-card|set-target/)
-  assert.match(html, /Media Saver/)
+  assert.match(html, /采存 CaiSave/)
 })
 
 test('download is available without a canvas target', async () => {
   const f = fixture({ selection })
   await f.ready()
-  assert.equal(f.elements['installed-version'].title, 'Media Saver v0.1.0')
+  assert.equal(f.elements['installed-version'].title, '采存 CaiSave v0.1.1')
   assert.equal(f.elements['select-media'].disabled, false)
   assert.equal(f.elements['import-media'].hidden, false)
   assert.equal(f.elements['import-media'].textContent, '下载到本机')

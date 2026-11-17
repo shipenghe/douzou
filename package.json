@@ -1,8 +1,8 @@
 {
-  "name": "media-saver",
-  "version": "0.1.0",
+  "name": "caisave",
+  "version": "0.1.1",
   "private": true,
-  "description": "Save selected webpage images, audio, and video to your computer.",
+  "description": "CaiSave — save selected web images, audio, and video locally.",
   "type": "module",
   "scripts": {
     "build:i18n": "node buildI18n.mjs",

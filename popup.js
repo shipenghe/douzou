@@ -670,7 +670,7 @@ if (chrome.storage?.onChanged) {
 const versionBadge = document.getElementById('installed-version')
 const versionLabel = `v${chrome.runtime.getManifest().version}`
 versionBadge.textContent = versionLabel
-versionBadge.title = `Media Saver ${versionLabel}`
+versionBadge.title = `${t('采存 CaiSave')} ${versionLabel}`
 
 const settingsButton = document.getElementById('open-settings')
 if (settingsButton) {

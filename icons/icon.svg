@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="采存 CaiSave">
+  <rect width="128" height="128" rx="29" fill="#242326"/>
+  <g fill="none" stroke="#38D9C2" stroke-linecap="round" stroke-linejoin="round" transform="translate(64 64) scale(1.12) translate(-64 -64)">
+    <path d="M30 50V39c0-5 4-9 9-9h11M78 30h11c5 0 9 4 9 9v11" stroke-width="10"/>
+    <path d="M64 39v39m-14-13 14 14 14-14" stroke-width="11"/>
+    <path d="M33 84v7c0 6 5 11 11 11h40c6 0 11-5 11-11v-7" stroke-width="10"/>
+  </g>
+</svg>

@@ -209,9 +209,9 @@ test('options open the release page from the ZIP link and show Latest for the cu
   assert.equal(current.nodes['latest-badge'].hidden, false)
 
   const downloadUrl =
-    'https://github.com/example/media-saver/releases/download/v1.0.15/Media-Saver-v1.0.15.zip'
+    'https://github.com/example/caisave/releases/download/v1.0.15/CaiSave-v1.0.15.zip'
   const releaseUrl =
-    'https://github.com/example/media-saver/releases/tag/v1.0.15'
+    'https://github.com/example/caisave/releases/tag/v1.0.15'
   const { nodes, saved, openedUrls } = await openOptions({
     version: '1.0.15',
     available: true,

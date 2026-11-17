@@ -55,12 +55,13 @@ button {
   width: 40px;
   height: 40px;
   border-radius: 14px;
-  background: #242326;
 }
 .brand-mark img {
   display: block;
-  width: 25px;
-  height: 25px;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  object-fit: contain;
 }
 .header-copy {
   min-width: 0;

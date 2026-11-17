@@ -14,8 +14,9 @@ async function addTree(directory) {
   })) {
     const relative = `${directory}${item.name}`
     if (item.isDirectory()) await addTree(`${relative}/`)
+    else if (directory === 'icons/' && !item.name.endsWith('.png')) continue
     else
-      files[`Media-Saver/${relative}`] = new Uint8Array(
+      files[`CaiSave/${relative}`] = new Uint8Array(
         await readFile(new URL(relative, root))
       )
   }
@@ -35,7 +36,7 @@ for (const item of await readdir(root, { withFileTypes: true })) {
         'mseRemux.NOTICE.md',
       ].includes(item.name))
   ) {
-    files[`Media-Saver/${item.name}`] = new Uint8Array(
+    files[`CaiSave/${item.name}`] = new Uint8Array(
       await readFile(new URL(item.name, root))
     )
   }
@@ -49,11 +50,11 @@ for (const file of [
   'download.html',
   'download.js',
 ]) {
-  if (!files[`Media-Saver/${file}`])
+  if (!files[`CaiSave/${file}`])
     throw new Error(`Missing runtime file: ${file}`)
 }
 const destination = new URL(
-  `dist/Media-Saver-v${manifest.version}.zip`,
+  `dist/CaiSave-v${manifest.version}.zip`,
   root
 )
 await mkdir(new URL('dist/', root), { recursive: true })

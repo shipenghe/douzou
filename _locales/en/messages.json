@@ -892,8 +892,8 @@
     "description": "媒体保存"
   },
   "mediaSaverSettings": {
-    "message": "Media Saver settings",
-    "description": "Media Saver 设置"
+    "message": "CaiSave settings",
+    "description": "采存设置"
   },
   "downloadToComputer": {
     "message": "Download to computer",
@@ -1054,5 +1054,9 @@
   "originalFile": {
     "message": "Original file",
     "description": "原文件"
+  },
+  "extensionName": {
+    "message": "CaiSave",
+    "description": "插件名称"
   }
 }

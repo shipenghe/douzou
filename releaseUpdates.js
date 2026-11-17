@@ -8,7 +8,7 @@
           homepage
         )?.[1]
       : null
-  const cacheKey = repository && `mediaSaverReleaseCheck:${repository}`
+  const cacheKey = repository && `caiSaveReleaseCheck:${repository}`
   const latestReleaseUrl = `https://api.github.com/repos/${repository}/releases/latest`
   const releasesUrl = `https://github.com/${repository}/releases`
   const popupCacheTtl = 5 * 60 * 1000
@@ -29,7 +29,7 @@
     )
       return null
 
-    const fileName = `Media-Saver-${tag}.zip`
+    const fileName = `CaiSave-${tag}.zip`
     const downloadUrl = `${releasesUrl}/download/${tag}/${fileName}`
     if (
       !Array.isArray(assets) ||

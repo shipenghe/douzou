@@ -14,6 +14,7 @@
   let stateCheckedAt = 0
   let stateRequest = null
   let busy = false
+  let iconFailed = false
   let statusTimer
   let selectionTimer
   let idleTimer
@@ -35,6 +36,7 @@
     button:hover { background: #39363b; }
     button:focus-visible { outline: 2px solid #ff9f89; outline-offset: 2px; }
     button:disabled { cursor: wait; opacity: .8; }
+    button img { width: 25px; height: 25px; display: block; }
     .notice { position: absolute; top: 43px; right: 0; width: max-content;
       max-width: 240px; padding: 7px 10px; border-radius: 9px;
       background: #242326; color: white; font: 12px/1.4 system-ui, sans-serif;
@@ -45,7 +47,15 @@
   button.type = 'button'
   button.title = t('下载到本机')
   button.setAttribute('aria-label', t('下载素材到本机'))
-  button.textContent = '↓'
+  // Embedded package icon keeps the hover action self-contained on strict pages.
+  const icon = document.createElement('img')
+  icon.alt = ''
+  icon.addEventListener('error', () => {
+    iconFailed = true
+    if (!busy) button.textContent = '↓'
+  })
+  icon.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAApBJREFUWIXNVz+I01AY/30vjVd6ilwavclF4mVqdrn1brmDUnC7buLQTUSEjo5KBxEOcTi4qbsU7NS5m0u6mDR26SRYpJwthGCfg5c0TV/SpNR6v+nxvpfv9/u+fN/7QwhB07Qd4tJzDlSIuME5drEBEGHCOZkEfOL0+73jOG5g8wcHDw9OZoSPAB5sgjQBQ8ZRswd2OxBwTf75HxMvgHGc2gO7TZqm7YCz/hYij2IImj2Sinv3XgJ4smVyALhLYFc5DlREVtnQUTgrB2Mf02YLXs+CZ1rLHt+8WljrmRa8nhV8FwUHKrnral9AoVpGoVoWyi5UyxjXG0LBYfLonEg0ETdY1lbzzLkj2dADoZ5pCaMMhJ8tB8Q5dnOixXJpHsmPk2dih6Es+dFNm60lEWr7IjEgJhQQSeUqhAXHronxKRSwTdxMAX6RJRVVWqzyJSzCcb0B2dCFvZ4Vvq84xP6CdcjjiMKtG4UwA3HwW0qUznBbjuuN1AGkFhCOrlAtLxBEd025lP73pe6CaBqT0p2leDO14arUeqYlPCc2JiBJxDrkACApSvG1yCAbOvJHhwABs++jBZvb6UIu6ZD21URy2dBx58VTSPtqcCynFqBcvoVs6JDuq3A73SV7eC4u8vzRIfLHh5ANPdtGlBarii3NIXUzzwKEdsKsR3MYab7N/X00LN+KvJ4VOFDbF5m35ug9UgQiTHKckwnwx1HjtNmCXJrf6dbNRNLGxDmZUlFRiwCORQv8Sl+H3DMtuJ0ufr27jF1DoPP//jBhjuO4jKO2ZXIwjprjOC4DAHtgtxnHKYDhFriH/rsQACR/dvRz1FeKex8I7Aqg20RQANzaBCMRJgB9IdA5aFbtf+t/9W1/AHd0IyDQKCW2AAAAAElFTkSuQmCC'
+  button.append(icon)
   const notice = document.createElement('div')
   notice.className = 'notice'
   notice.hidden = true
@@ -467,7 +477,8 @@
       busy = false
       button.disabled = !selectionAnchor()
       button.setAttribute('aria-busy', 'false')
-      button.textContent = '↓'
+      button.textContent = iconFailed ? '↓' : ''
+      if (!iconFailed) button.append(icon)
     }
   }
   button.addEventListener('click', sendSelectedMedia)

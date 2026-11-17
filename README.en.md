@@ -1,6 +1,6 @@
-# Media Saver · v0.1.0
+# CaiSave · v0.1.1
 
-Media Saver is an independent Chrome / Edge extension that saves selected webpage images, video, and audio to the browser computer's configured download location. It requires no account or receiver page. The extension is currently installed locally and is not listed in a browser store.
+CaiSave (采存) is an independent Chrome / Edge extension that saves selected webpage images, video, and audio to the browser computer's configured download location. It requires no account or receiver page. The extension is currently installed locally and is not listed in a browser store.
 
 ## Install
 
@@ -11,7 +11,7 @@ npm ci
 npm run package
 ```
 
-Extract `dist/Media-Saver-v0.1.0.zip` and keep the enclosed `Media-Saver` folder. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, enable Developer mode, choose **Load unpacked**, and select that folder. For development, you can also run `npm run build` and load this project root directly.
+Extract `dist/CaiSave-v0.1.1.zip` and keep the enclosed `CaiSave` folder. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, enable Developer mode, choose **Load unpacked**, and select that folder. For development, you can also run `npm run build` and load this project root directly.
 
 ## Save media
 
@@ -28,7 +28,7 @@ For custom players such as QQ Music, start playback and right-click the track in
 
 Choose **Follow browser**, **简体中文**, or **English** in Settings. The language applies to the popup, page entry, and context menu. **Prepare video automatically** is on by default; turning it off still allows manual selection. Previously opened pages may need a refresh after changing this setting.
 
-The popup and Settings retain GitHub release checks and the ZIP update entry. **This new local project has no release repository configured yet, so no update link is shown.** When publishing, set `homepage_url` in `manifest.json` to the real `https://github.com/<owner>/<repo>` URL and upload `Media-Saver-v0.1.0.zip` for a stable tag such as `v0.1.0`. The extension will then check that repository's latest stable release. To install an update, extract and replace the extension files, then reload the extension.
+The popup and Settings retain GitHub release checks and the ZIP update entry. **This new local project has no release repository configured yet, so no update link is shown.** When publishing, set `homepage_url` in `manifest.json` to the real `https://github.com/<owner>/<repo>` URL and upload `CaiSave-v0.1.1.zip` for a stable tag such as `v0.1.1`. The extension will then check that repository's latest stable release. To install an update, extract and replace the extension files, then reload the extension.
 
 ## Limits
 

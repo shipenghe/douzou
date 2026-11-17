@@ -124,7 +124,7 @@ test('button capture receives the first click before document menus and sends on
   const click = event('click')
   const pending = f.ctx.windowListeners.click(click)
   assert.equal(click.intercepted, true)
-  assert.equal(f.ctx.created[3].textContent, '正在准备…')
+  assert.equal(f.ctx.created[4].textContent, '正在准备…')
   await button.listeners.click(f.ctx.clickFor(true))
   assert.equal(
     f.ctx.sent.filter((m) => m.kind === 'HOVER_MEDIA_SEND').length,
@@ -132,7 +132,7 @@ test('button capture receives the first click before document menus and sends on
   )
   finish({ ok: true, message: '视频已下载到本机' })
   await pending
-  assert.equal(f.ctx.created[3].textContent, '视频已下载到本机')
+  assert.equal(f.ctx.created[4].textContent, '视频已下载到本机')
   for (const alter of [
     { clientX: 800 },
     { clientY: 180 },
@@ -162,14 +162,30 @@ test('reveals on video right-click and sends that exact video only after button 
   await f.ctx.listeners.contextmenu(f.ctx.eventFor(f.ctx.video))
   assert.equal(f.ctx.created[0].style.display, 'block')
   const button = f.ctx.created[2]
-  assert.equal(button.textContent, '↓')
+  const icon = f.ctx.created[3]
+  assert.deepEqual(
+    Buffer.from(icon.src.split(',')[1], 'base64'),
+    readFileSync(new URL('./icons/icon32.png', import.meta.url))
+  )
   await button.listeners.click(f.ctx.clickFor(true))
   const sent = f.ctx.sent.find((message) => message.kind === 'HOVER_MEDIA_SEND')
   assert.equal(sent.url, 'blob:https://video.example/one')
   assert.deepEqual(Array.from(sent.videoCandidates), [
     'https://cdn.example/video.mp4',
   ])
-  assert.equal(f.ctx.created[3].textContent, '视频已下载到本机')
+  assert.equal(f.ctx.created[4].textContent, '视频已下载到本机')
+  f.ctx.messageListener(
+    { kind: 'HOVER_MEDIA_STOP' },
+    { id: 'test-id' },
+    () => {}
+  )
+})
+
+test('falls back to a download arrow when page policy blocks the embedded icon', async () => {
+  const f = await fixture()
+  const button = f.ctx.created[2]
+  f.ctx.created[3].listeners.error()
+  assert.equal(button.textContent, '↓')
   f.ctx.messageListener(
     { kind: 'HOVER_MEDIA_STOP' },
     { id: 'test-id' },
@@ -375,7 +391,7 @@ test('right-click entry saves media without a destination setup', async () => {
   assert.equal(f.ctx.created[2].title, '下载到本机')
   await f.ctx.created[2].listeners.click(f.ctx.clickFor(true))
   assert.equal(f.ctx.sent.filter((m) => m.kind === 'HOVER_MEDIA_SEND').length, 1)
-  assert.equal(f.ctx.created[3].textContent, '视频已下载到本机')
+  assert.equal(f.ctx.created[4].textContent, '视频已下载到本机')
   f.ctx.messageListener(
     { kind: 'HOVER_MEDIA_STOP' },
     { id: 'test-id' },
@@ -487,7 +503,7 @@ test('a changed source explains why it cannot send; outside interaction and Esca
   f.ctx.image.currentSrc = 'https://image.example/changed.png'
   await f.ctx.created[2].listeners.click(f.ctx.clickFor(true))
   assert.equal(f.ctx.created[0].style.display, 'block')
-  assert.equal(f.ctx.created[3].textContent, '素材已变化，请重新右键')
+  assert.equal(f.ctx.created[4].textContent, '素材已变化，请重新右键')
   assert.equal(
     f.ctx.sent.filter((message) => message.kind === 'HOVER_MEDIA_SEND').length,
     0
@@ -719,7 +735,7 @@ test('outside pointerdown during a download hides the button without cancelling 
   finish({ ok: true, message: '视频已下载到本机' })
   await pending
   assert.equal(f.ctx.created[0].style.display, 'block')
-  assert.equal(f.ctx.created[3].textContent, '视频已下载到本机')
+  assert.equal(f.ctx.created[4].textContent, '视频已下载到本机')
   f.ctx.messageListener(
     { kind: 'HOVER_MEDIA_STOP' },
     { id: 'test-id' },
@@ -748,8 +764,8 @@ test('pending video feedback survives source replacement and reports a delayed f
   }
   const button = f.ctx.created[2]
   const pending = button.listeners.click(f.ctx.clickFor(true))
-  assert.equal(f.ctx.created[3].hidden, false)
-  assert.equal(f.ctx.created[3].textContent, '正在准备…')
+  assert.equal(f.ctx.created[4].hidden, false)
+  assert.equal(f.ctx.created[4].textContent, '正在准备…')
   assert.equal(button.attrs['aria-busy'], 'true')
   f.ctx.video.currentSrc = 'blob:https://video.example/replaced'
   f.ctx.video.isConnected = false
@@ -764,11 +780,11 @@ test('pending video feedback survives source replacement and reports a delayed f
   const delayed = [...timers.values()].find((t) => t.delay === 10000)
   assert.ok(delayed)
   delayed.fn()
-  assert.equal(f.ctx.created[3].textContent, '仍在处理中，请稍候')
+  assert.equal(f.ctx.created[4].textContent, '仍在处理中，请稍候')
   finish({ ok: false, error: '未捕获视频片段，请刷新网页后重试' })
   await pending
   assert.equal(f.ctx.created[0].style.display, 'block')
-  assert.equal(f.ctx.created[3].textContent, '未捕获视频片段，请刷新网页后重试')
+  assert.equal(f.ctx.created[4].textContent, '未捕获视频片段，请刷新网页后重试')
   assert.equal(button.attrs['aria-busy'], 'false')
   assert.equal(button.disabled, true)
   assert.equal(

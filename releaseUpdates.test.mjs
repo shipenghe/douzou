@@ -7,12 +7,12 @@ const source = await readFile(
   new URL('./releaseUpdates.js', import.meta.url),
   'utf8'
 )
-const repository = 'example/media-saver'
+const repository = 'example/caisave'
 const minute = 60 * 1000
 
 function release(version) {
   const tag = `v${version}`
-  const name = `Media-Saver-${tag}.zip`
+  const name = `CaiSave-${tag}.zip`
   return {
     tag_name: tag,
     draft: false,
@@ -153,7 +153,7 @@ test('drafts, prereleases, and untrusted or missing ZIPs do not trigger updates'
 
 test('older cache entries do not block a fresh check after upgrading', async () => {
   const oldCache = {
-    [`mediaSaverReleaseCheck:${repository}`]: {
+    [`caiSaveReleaseCheck:${repository}`]: {
       release: { version: '1.0.14', downloadUrl: '' },
       expiresAt: 240 * minute,
     },
@@ -171,7 +171,7 @@ test('no update request or link exists until a release repository is configured'
     null,
     '',
     'https://example.net/',
-    'https://github.com/example/media-saver/releases',
+    'https://github.com/example/caisave/releases',
   ]) {
     const f = fixture('0.1.0', release('0.2.0'), {}, homepageUrl)
     assert.equal(await f.check(), null)

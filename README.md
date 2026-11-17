@@ -1,6 +1,6 @@
-# Media Saver · v0.1.0
+# 采存 CaiSave · v0.1.1
 
-Media Saver 是独立的 Chrome / Edge 扩展，可将网页中选中的图片、视频和音频保存到浏览器所在电脑的下载目录。无需账号或接收页面。扩展目前通过本地加载安装，尚未上架应用商店。
+采存 CaiSave 是独立的 Chrome / Edge 扩展，可将网页中选中的图片、视频和音频保存到浏览器所在电脑的下载目录。无需账号或接收页面。扩展目前通过本地加载安装，尚未上架应用商店。
 
 ## 安装
 
@@ -11,7 +11,7 @@ npm ci
 npm run package
 ```
 
-解压 `dist/Media-Saver-v0.1.0.zip`，保留其中的 `Media-Saver` 文件夹。在 Chrome 的 `chrome://extensions` 或 Edge 的 `edge://extensions` 开启开发者模式，点击“加载已解压的扩展程序”，选择该文件夹。开发时也可在 `npm run build` 后直接加载本工程根目录。
+解压 `dist/CaiSave-v0.1.1.zip`，保留其中的 `CaiSave` 文件夹。在 Chrome 的 `chrome://extensions` 或 Edge 的 `edge://extensions` 开启开发者模式，点击“加载已解压的扩展程序”，选择该文件夹。开发时也可在 `npm run build` 后直接加载本工程根目录。
 
 ## 使用
 
@@ -28,7 +28,7 @@ QQ 音乐等使用自定义播放栏的网站，先播放歌曲，再右键歌�
 
 设置页可选“跟随浏览器”“简体中文”和“English”；语言变化会更新面板、网页入口和右键菜单。自动准备视频默认开启，关闭后仍可手动选择媒体。已打开的页面在切换该设置后可能需要刷新。
 
-面板和设置页保留 GitHub 最新版本检查及 ZIP 更新入口。**本地新工程尚未配置发布仓库，因此当前不显示更新链接。** 发布时，在 `manifest.json` 设置真实的 `homepage_url` 为 `https://github.com/<owner>/<repo>`，并为 `v0.1.0` 等正式标签上传 `Media-Saver-v0.1.0.zip`。此后扩展会按该仓库的最新正式发布检查更新；安装新版仍需解压替换文件并在扩展管理页重新加载。
+面板和设置页保留 GitHub 最新版本检查及 ZIP 更新入口。**本地新工程尚未配置发布仓库，因此当前不显示更新链接。** 发布时，在 `manifest.json` 设置真实的 `homepage_url` 为 `https://github.com/<owner>/<repo>`，并为 `v0.1.1` 等正式标签上传 `CaiSave-v0.1.1.zip`。此后扩展会按该仓库的最新正式发布检查更新；安装新版仍需解压替换文件并在扩展管理页重新加载。
 
 ## 支持范围
 
