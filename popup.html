@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Media Saver</title>
+    <style>
+      /* Give Chrome the final surface size and color before loading assets. */
+      :root,
+      body {
+        width: 356px;
+        height: var(--popup-height, 310px);
+        margin: 0;
+        background: #fbfafb;
+        color-scheme: light;
+        overflow: hidden;
+      }
+      #panel[data-ready='false'] {
+        visibility: hidden;
+      }
+      #panel {
+        position: absolute;
+        inset: 0;
+        bottom: auto;
+        height: var(--popup-height, 310px);
+      }
+      #popup-shell {
+        position: absolute;
+        inset: 0;
+        width: 356px;
+        height: var(--popup-height, 310px);
+        min-width: 356px;
+        min-height: var(--popup-height, 310px);
+        box-sizing: border-box;
+        padding: 20px;
+        background: #fbfafb;
+      }
+      #popup-shell > div {
+        background: #f1eef2;
+        border-radius: 18px;
+      }
+      #popup-shell > div:first-child {
+        width: 176px;
+        height: 40px;
+        margin-bottom: 16px;
+      }
+      #popup-shell > div:last-child {
+        height: 162px;
+      }
+    </style>
+    <link id="panel-styles" rel="stylesheet" href="popup.css" media="print" />
+  </head>
+  <body>
+    <div
+      id="popup-shell"
+      role="status"
+      aria-label="正在准备面板"
+      data-i18n-aria-label="text_b8d7ccf5e8c7"
+      aria-busy="true"
+    >
+      <div aria-hidden="true"></div>
+      <div aria-hidden="true"></div>
+      <div aria-hidden="true"></div>
+    </div>
+    <main id="panel" class="panel" aria-busy="true" data-ready="false">
+      <header class="header">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="icons/icon48.png" alt="" />
+        </span>
+        <div class="header-copy">
+          <h1>Media Saver</h1>
+          <p data-i18n="mediaSaverTagline">保存网页媒体到本机</p>
+        </div>
+        <div class="header-actions">
+          <span id="installed-version" class="prototype"></span>
+          <button
+            id="open-settings"
+            class="settings-button"
+            type="button"
+            data-i18n-title="text_df3d58c7d84b"
+            data-i18n-aria-label="text_df3d58c7d84b"
+            title="设置"
+            aria-label="设置"
+          >
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="m9 3-.5 2a7 7 0 0 0-1.5.9L5 5.3 3 8.7l1.5 1.4a7 7 0 0 0 0 1.8L3 13.3l2 3.4 2-.6a7 7 0 0 0 1.5.9l.5 2h4l.5-2a7 7 0 0 0 1.5-.9l2 .6 2-3.4-1.5-1.4a7 7 0 0 0 0-1.8L19 8.7l-2-3.4-2 .6a7 7 0 0 0-1.5-.9L13 3H9Z"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linejoin="round"
+              />
+              <circle
+                cx="11"
+                cy="11"
+                r="2.8"
+                stroke="currentColor"
+                stroke-width="1.4"
+              />
+            </svg>
+          </button>
+          <span id="settings-update-status" hidden data-i18n="updateAvailable">
+            有可用更新
+          </span>
+        </div>
+      </header>
+
+      <section class="capture-section" aria-labelledby="capture-label">
+        <div class="section-heading capture-heading">
+          <span id="capture-label" data-i18n="mediaSaverSection">媒体保存</span>
+          <div class="auto-control">
+            <span id="auto-video-label" data-i18n="text_e3236869d04d">
+              自动准备视频
+            </span>
+            <span class="help">
+              <button
+                class="help-button"
+                type="button"
+                aria-label="了解自动准备视频"
+                data-i18n-aria-label="text_7b561f17a5b5"
+                aria-describedby="auto-video-help"
+              >
+                ?
+              </button>
+              <span
+                id="auto-video-help"
+                class="tooltip"
+                role="tooltip"
+                data-i18n="text_936ef35701ae"
+              >
+                自动暂存网页视频片段。开启后，请刷新已打开的网页；下载时才保存。
+              </span>
+            </span>
+            <button
+              id="auto-video-toggle"
+              class="switch"
+              type="button"
+              role="switch"
+              aria-checked="true"
+              aria-labelledby="auto-video-label"
+              disabled
+            >
+              <span></span>
+            </button>
+          </div>
+        </div>
+        <div id="media-card" class="media-card" aria-busy="false">
+          <div id="selection-panel" class="selection-panel" hidden>
+            <div class="selection-heading">
+              <div class="selection-media">
+                <img
+                  id="selection-preview"
+                  class="selection-preview"
+                  alt="所选素材预览"
+                  data-i18n-alt="text_5e8298006d05"
+                  hidden
+                />
+                <span
+                  id="selection-icon"
+                  class="selection-icon"
+                  aria-hidden="true"
+                >
+                  <svg id="image-icon" viewBox="0 0 24 24" fill="none">
+                    <rect
+                      x="3.5"
+                      y="3.5"
+                      width="17"
+                      height="17"
+                      rx="3"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    />
+                    <circle cx="8" cy="8" r="1.5" fill="currentColor" />
+                    <path
+                      d="m4 17 5-5 3 3 3-4 5 6"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  <svg id="video-icon" viewBox="0 0 24 24" fill="none" hidden>
+                    <rect
+                      x="3.5"
+                      y="3.5"
+                      width="17"
+                      height="17"
+                      rx="4"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    />
+                    <path d="m10 8 6 4-6 4V8Z" fill="currentColor" />
+                  </svg>
+                  <span id="audio-icon" class="audio-icon" hidden>♪</span>
+                </span>
+                <button
+                  id="toggle-video-preview"
+                  class="toggle-video-preview"
+                  type="button"
+                  aria-controls="video-preview"
+                  aria-expanded="false"
+                  hidden
+                >
+                  <span aria-hidden="true"></span>
+                </button>
+              </div>
+              <div class="selection-copy">
+                <span id="selection">已选素材</span>
+                <p id="selection-title" class="selection-title" hidden></p>
+                <p id="selection-detail" class="selection-detail"></p>
+              </div>
+            </div>
+            <video
+              id="video-preview"
+              class="video-preview"
+              controls
+              playsinline
+              hidden
+            ></video>
+            <audio
+              id="audio-preview"
+              class="audio-preview"
+              controls
+              hidden
+            ></audio>
+          </div>
+          <div id="guide" class="guide">
+            <div class="guide-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M7.5 4.25h5A4.75 4.75 0 0 1 17.25 9v6a4.75 4.75 0 0 1-9.5 0V9A4.75 4.75 0 0 1 12.5 4.25M12.5 4.5v5.75"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </div>
+            <div>
+              <p class="guide-title" data-i18n="text_df607294dbdd">
+                右键素材，保存到本机
+              </p>
+              <p class="guide-copy" data-i18n="text_eeb7cae179b4">
+                图片、视频和音频都支持
+              </p>
+            </div>
+          </div>
+          <div class="media-actions">
+            <button
+              id="import-media"
+              class="button button-dark"
+              type="button"
+              hidden
+            >
+              下载到本机
+            </button>
+            <button
+              id="authorize-video"
+              class="button button-dark"
+              type="button"
+              hidden
+              data-i18n="text_31a42eb9e6de"
+            >
+              授权并重试
+            </button>
+            <button
+              id="select-media"
+              class="button button-outline"
+              type="button"
+            >
+              选取素材
+            </button>
+          </div>
+          <p
+            id="media-status"
+            class="media-status"
+            role="status"
+            aria-live="polite"
+          >
+            <span id="capture-hint">打开素材网页</span>
+            <span id="media-feedback"></span>
+          </p>
+        </div>
+      </section>
+    </main>
+    <script src="i18n-data.js" defer></script>
+    <script src="i18n.js" defer></script>
+    <script src="videoPlayback.js" defer></script>
+    <script src="popup.js" defer></script>
+  </body>
+</html>

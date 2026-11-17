@@ -1,0 +1,23 @@
+{
+  "name": "media-saver",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Save selected webpage images, audio, and video to your computer.",
+  "type": "module",
+  "scripts": {
+    "build:i18n": "node buildI18n.mjs",
+    "build:remux": "node buildMseRemux.mjs",
+    "build": "npm run build:i18n && npm run build:remux",
+    "test": "node --test *.test.mjs",
+    "package": "npm run build && node scripts/package.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "esbuild": "0.21.5",
+    "fflate": "0.8.3",
+    "mediabunny": "1.29.1",
+    "prettier": "2.8.8"
+  }
+}
