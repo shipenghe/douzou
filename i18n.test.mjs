@@ -58,12 +58,15 @@ test('auto uses Simplified Chinese for Chinese variants and English for other br
     await i18n.ready
     assert.equal(i18n.locale(), 'zh_CN')
     assert.equal(i18n.text('下载到本机'), '下载到本机')
+    assert.equal(i18n.message('extensionName'), '兜走')
   }
   for (const locale of ['en-US', 'en-GB', 'ja', 'fr', 'ar']) {
     const { i18n } = load(locale)
     await i18n.ready
     assert.equal(i18n.locale(), 'en')
     assert.equal(i18n.text('下载到本机'), 'Download to computer')
+    assert.equal(i18n.message('extensionName'), 'DouZou')
+    assert.equal(i18n.message('mediaSaverSettings'), 'DouZou settings')
   }
 })
 test('manual selection persists, updates existing contexts and can return to auto', async () => {
@@ -209,9 +212,9 @@ test('options open the release page from the ZIP link and show Latest for the cu
   assert.equal(current.nodes['latest-badge'].hidden, false)
 
   const downloadUrl =
-    'https://github.com/example/caisave/releases/download/v1.0.15/CaiSave-v1.0.15.zip'
+    'https://github.com/shipenghe/douzou/releases/download/v1.0.15/DouZou-v1.0.15.zip'
   const releaseUrl =
-    'https://github.com/example/caisave/releases/tag/v1.0.15'
+    'https://github.com/shipenghe/douzou/releases/tag/v1.0.15'
   const { nodes, saved, openedUrls } = await openOptions({
     version: '1.0.15',
     available: true,
@@ -242,7 +245,7 @@ test('options open the release page from the ZIP link and show Latest for the cu
   assert.equal(ahead.nodes['latest-badge'].hidden, true)
   assert.equal(ahead.nodes['update-link'].hidden, true)
 })
-test('packaged catalogs cover the same keys and all declared HTML labels', async () => {
+test('packaged and synchronous catalogs agree and cover all declared HTML labels', async () => {
   const [en, zh, tw] = await Promise.all(
     ['en', 'zh_CN', 'zh_TW'].map(async (lang) =>
       JSON.parse(await read(`_locales/${lang}/messages.json`))
@@ -250,6 +253,19 @@ test('packaged catalogs cover the same keys and all declared HTML labels', async
   )
   assert.deepEqual(Object.keys(en), Object.keys(zh))
   assert.deepEqual(tw, zh)
+  const { context } = load()
+  assert.deepEqual(
+    Array.from(context.MediaSaverLocaleMessages, ([key, source, target]) => [
+      key,
+      source,
+      target,
+    ]),
+    Object.entries(zh).map(([key, entry]) => [
+      key,
+      entry.message,
+      en[key].message,
+    ])
+  )
   for (const file of ['popup.html', 'options.html']) {
     const html = await read(file)
     for (const match of html.matchAll(/data-i18n(?:-[\w-]+)?="([^"]+)"/g))

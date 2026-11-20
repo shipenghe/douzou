@@ -635,7 +635,7 @@ async function boundedBlob(response, mediaKind) {
     type: response.headers.get('content-type')?.split(';')[0] || '',
   })
 }
-async function completeMp4(blob) {
+async function completeMp4(blob, expectedDuration) {
   let offset = 0
   let moov = false
   let mdat = false
@@ -647,9 +647,14 @@ async function completeMp4(blob) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
     let size = view.getUint32(0)
     const type = String.fromCharCode(...bytes.slice(4, 8))
-    // A standalone MSE fragment can contain initialization boxes and mdat;
-    // do not misrepresent such fragments as a complete video.
-    if (type === 'moof') return false
+    if (type === 'moof') {
+      // Initialization boxes can also accompany a partial stream. Compare the
+      // full container duration with the selected player before saving it.
+      return !!(await globalThis.__mediaSaverMseRemux?.matchesFragmentedVideoDuration?.(
+        blob,
+        expectedDuration
+      ))
+    }
     let header = 8
     if (size === 1) {
       if (bytes.length < 16) return false
@@ -711,7 +716,7 @@ async function completeWebm(blob) {
   }
   return tracks && cluster
 }
-async function checkedVideoResponse(response) {
+async function checkedVideoResponse(response, expectedDuration) {
   if (!response.ok) throw new Error(`无法获取媒体（HTTP ${response.status}）`)
   if (response.status === 206 || response.headers.get('content-range'))
     throw new Error('获取到的视频不完整')
@@ -748,7 +753,7 @@ async function checkedVideoResponse(response) {
     head[2] === 0xdf &&
     head[3] === 0xa3
   if (
-    (mp4 && (await completeMp4(blob))) ||
+    (mp4 && (await completeMp4(blob, expectedDuration))) ||
     (webm && (await completeWebm(blob)))
   )
     return new Blob([blob], {
@@ -833,7 +838,7 @@ async function fetchSelectedMedia(url, selection) {
     await rules.updateSessionRules({ removeRuleIds }).catch(() => {})
   }
 }
-async function alternateVideo(selection) {
+async function alternateVideo(selection, expectedDuration) {
   let missingPermission = false
   for (const raw of normalizeVideoCandidates(
     selection.videoCandidates,
@@ -847,7 +852,7 @@ async function alternateVideo(selection) {
     }
     try {
       const response = await fetchSelectedMedia(url, selection)
-      return await checkedVideoResponse(response)
+      return await checkedVideoResponse(response, expectedDuration)
     } catch {
       // Try the next source only before a transfer is started.
     }
@@ -1121,7 +1126,7 @@ async function runImport(contextSelection, existingTransfer) {
         let blob
         let completeError
         try {
-          blob = await alternateVideo(selection)
+          blob = await alternateVideo(selection, metadata.sourceDuration)
         } catch (error) {
           completeError = error
         }
@@ -1181,7 +1186,7 @@ async function runImport(contextSelection, existingTransfer) {
           )
         }
         if (selection.mediaKind === 'video')
-          blob = await checkedVideoResponse(response)
+          blob = await checkedVideoResponse(response, metadata.sourceDuration)
         else {
           if (!response.ok)
             throw new Error(`无法获取媒体（HTTP ${response.status}）`)
@@ -1207,7 +1212,7 @@ async function runImport(contextSelection, existingTransfer) {
           !selection.videoCandidates?.length
         )
           throw error
-        blob = await alternateVideo(selection)
+        blob = await alternateVideo(selection, metadata.sourceDuration)
       }
       if (selection.mediaKind === 'image') blob = await normalizedImage(blob)
       await deliverBlob(t, blob)
@@ -1286,13 +1291,14 @@ async function contextSelection(info, tab) {
     throw new Error('无法访问媒体所在页面或嵌入区域')
   }
   // A previous picker selection may point at a different element with the
-  // same URL. Context menus provide no clicked element identity, so discard it
-  // and only export when the URL identifies one unambiguous image.
+  // same URL. Native context menus provide no clicked element identity, so
+  // discard both remembered elements before resolving by URL.
   try {
     await chrome.scripting.executeScript({
       target,
       func: () => {
         delete globalThis.__mediaSaverSelectedImage
+        delete globalThis.__mediaSaverSelectedVideo
       },
     })
   } catch {}

@@ -3,10 +3,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
+const fallback = readFileSync(
+  new URL('./mediaFallback.js', import.meta.url),
+  'utf8'
+)
 const code = readFileSync(new URL('./hoverVideo.js', import.meta.url), 'utf8')
 
 async function fixture({ enabled = true, canShow = true } = {}) {
-  const ctx = vm.createContext({ setTimeout, clearTimeout })
+  const ctx = vm.createContext({ setTimeout, clearTimeout, URL })
   vm.runInContext(
     `
     class Element {
@@ -19,14 +23,19 @@ async function fixture({ enabled = true, canShow = true } = {}) {
       attachShadow(){return this.shadow=new Element('shadow')}
       remove(){this.isConnected=false}
       setAttribute(k,v){this.attrs[k]=v}
+      getAttribute(k){return this.attrs[k] ?? null}
       addEventListener(type, fn){this.listeners[type]=fn}
       matches(selector){
         if (selector==='img, video, audio') return ['img','video','audio'].includes(this.tag)
+        if (['img','video','audio'].includes(selector)) return this.tag===selector
+        if (selector==='button[aria-label], [role="button"][aria-label]')
+          return (this.tag==='button'||this.attrs.role==='button')&&!!this.attrs['aria-label']
         if (selector==='dialog, [role="dialog"], [aria-modal="true"]') return this.tag==='dialog'
         return false
       }
       closest(selector){for(let node=this;node;node=node.parentElement)if(node.matches(selector))return node;return null}
       contains(item){return this===item||this.children.some(child=>child.contains(item))}
+      querySelector(selector){return this.querySelectorAll(selector)[0] ?? null}
       querySelectorAll(selector){return this.children.flatMap(child=>[...(child.matches(selector)?[child]:[]),...child.querySelectorAll(selector)])}
       getBoundingClientRect(){return this.rect}
     }
@@ -40,6 +49,7 @@ async function fixture({ enabled = true, canShow = true } = {}) {
     globalThis.settings={enabled:${enabled},canShow:${canShow}};
     globalThis.document={documentElement:html,body,
       createElement(tag){let element=new Element(tag);created.push(element);return element},
+      querySelectorAll(selector){return html.querySelectorAll(selector)},
       addEventListener(type,fn){listeners[type]=fn}, removeEventListener(type,fn){if(listeners[type]===fn)delete listeners[type]}
     };
     globalThis.window=globalThis;
@@ -55,6 +65,8 @@ async function fixture({ enabled = true, canShow = true } = {}) {
   `,
     ctx
   )
+  ctx.location = { hostname: 'fixture.test' }
+  vm.runInContext(fallback, ctx)
   vm.runInContext(code, ctx)
   await new Promise((resolve) => setImmediate(resolve))
   return { ctx, run: (source) => vm.runInContext(source, ctx) }
@@ -66,7 +78,7 @@ test('anchors audio to the QQ Music bar and refuses a changed track', async () =
     globalThis.bar=new Element('div'); document.body.append(bar)
     globalThis.track=new Element('audio'); track.currentSrc='https://cdn.example/one.mp3'
     document.body.append(track)
-    globalThis.__mediaSaverMediaFallback={audioPlayer: el=>el===bar ? {element:track,anchor:bar,control:bar} : null}
+    globalThis.__mediaSaverMediaFallback.audioPlayer=el=>el===bar ? {element:track,anchor:bar,control:bar} : null
   `)
   await f.ctx.listeners.contextmenu(f.ctx.eventFor(f.ctx.bar))
   assert.equal(f.ctx.created[0].style.display, 'block')
@@ -78,6 +90,76 @@ test('anchors audio to the QQ Music bar and refuses a changed track', async () =
     false
   )
   f.ctx.__mediaSaverHoverVideoCleanup()
+})
+
+test('reveals the entry for a playing body audio controlled by a compact player', async () => {
+  const f = await fixture()
+  f.run(`
+    const bounds=(left,top,width,height)=>({left,top,width,height,right:left+width,bottom:top+height});
+    globalThis.player=new Element('div',bounds(100,100,376,52));
+    player.setAttribute('class','inline_player');
+    const cell=new Element('div',bounds(100,100,56,52));
+    globalThis.control=new Element('a',bounds(100,100,56,52));
+    control.setAttribute('role','button');control.setAttribute('aria-label','Play/pause');
+    cell.append(control);player.append(cell);
+    globalThis.track=new Element('audio',bounds(0,0,0,0));
+    track.readyState=4;track.paused=false;track.currentSrc='https://cdn.example/song.mp3';track.src=track.currentSrc;
+    const empty=new Element('audio',bounds(0,0,0,0));empty.readyState=0;empty.currentSrc='';empty.src='';
+    document.body.append(player,track,empty);
+  `)
+  try {
+    assert.equal(
+      f.ctx.__mediaSaverMediaFallback.audioPlayer(f.ctx.control)?.element,
+      f.ctx.track
+    )
+    await f.ctx.listeners.contextmenu(f.ctx.eventFor(f.ctx.control, 120, 120))
+    assert.equal(f.ctx.created[0].style.display, 'block')
+    assert.equal(f.ctx.created[2].attrs['aria-label'], '下载音频到本机')
+    await f.ctx.created[2].listeners.click(f.ctx.clickFor(true))
+    const sent = f.ctx.sent.find(
+      (message) => message.kind === 'HOVER_MEDIA_SEND'
+    )
+    assert.equal(sent?.url, 'https://cdn.example/song.mp3')
+    assert.equal(sent?.mediaKind, 'audio')
+  } finally {
+    f.ctx.__mediaSaverHoverVideoCleanup()
+  }
+})
+
+test('anchors the right-click button to the sibling painting a loaded image and refuses changed paint', async () => {
+  const f = await fixture()
+  f.run(`
+    const frame = new Element('div');
+    globalThis.image = Object.assign(new HTMLImageElement('https://img.example/photo.png'), {complete: true, naturalWidth: 400, naturalHeight: 250});
+    image.style.opacity = '0';
+    globalThis.paint = new Element('div');
+    paint.style.backgroundImage = 'url("' + image.currentSrc + '")';
+    frame.append(paint, image); document.body.append(frame);
+    document.elementsFromPoint = () => [image, paint, frame, document.body];
+  `)
+  try {
+    await f.ctx.listeners.contextmenu(f.ctx.eventFor(f.ctx.image))
+    assert.equal(f.ctx.created[0].style.display, 'block')
+    assert.equal(f.ctx.created[2].attrs['aria-label'], '下载图片到本机')
+    f.ctx.paint.style.backgroundImage = 'none'
+    await f.ctx.created[2].listeners.click(f.ctx.clickFor(true))
+    assert.equal(
+      f.ctx.sent.some((m) => m.kind === 'HOVER_MEDIA_SEND'),
+      false
+    )
+    assert.equal(f.ctx.created[4].textContent, '素材已变化，请重新右键')
+
+    f.ctx.paint.style.backgroundImage = `url("${f.ctx.image.currentSrc}")`
+    await f.ctx.listeners.contextmenu(f.ctx.eventFor(f.ctx.image))
+    f.run(`document.elementsFromPoint = () => [created[0], image, paint, image.parentElement, document.body]`)
+    await f.ctx.created[2].listeners.click(f.ctx.clickFor(true))
+    const [send] = f.ctx.sent.filter((m) => m.kind === 'HOVER_MEDIA_SEND')
+    assert.equal(send?.url, f.ctx.image.currentSrc)
+    assert.equal(send?.mediaKind, 'image')
+    assert.equal(f.ctx.__mediaSaverSelectedImage, f.ctx.image)
+  } finally {
+    f.ctx.__mediaSaverHoverVideoCleanup()
+  }
 })
 
 test('button capture receives the first click before document menus and sends once', async () => {
@@ -181,11 +263,11 @@ test('reveals on video right-click and sends that exact video only after button 
   )
 })
 
-test('falls back to a download arrow when page policy blocks the embedded icon', async () => {
+test('falls back to the brand glyph when page policy blocks the embedded icon', async () => {
   const f = await fixture()
   const button = f.ctx.created[2]
   f.ctx.created[3].listeners.error()
-  assert.equal(button.textContent, '↓')
+  assert.equal(button.textContent, '兜')
   f.ctx.messageListener(
     { kind: 'HOVER_MEDIA_STOP' },
     { id: 'test-id' },
@@ -796,4 +878,28 @@ test('pending video feedback survives source replacement and reports a delayed f
     { id: 'test-id' },
     () => {}
   )
+})
+
+test('right-click finds nested video after skipping unrelated player control trees', async () => {
+  const f = await fixture()
+  f.run(`
+    globalThis.player=new Element('demo-player'); document.body.append(player)
+    const inner=new Element('demo-video'); player.shadowRoot=player.attachShadow();
+    const control=new Element('demo-control',{left:100,top:100,right:140,bottom:140,width:40,height:40});
+    control.shadowRoot=control.attachShadow();
+    control.shadowRoot.querySelectorAll=()=>Array.from({length:510},()=>new Element('div'));
+    player.shadowRoot.append(control,inner);
+    inner.shadowRoot=inner.attachShadow(); inner.shadowRoot.append(Object.assign(new HTMLVideoElement('https://cdn.example/shadow.mp4'), {
+      readyState:4,videoWidth:1920,videoHeight:1080
+    }))
+    player.shadowRoot.querySelectorAll=()=>player.shadowRoot.children
+    inner.shadowRoot.querySelectorAll=()=>inner.shadowRoot.children
+  `)
+  await f.ctx.listeners.contextmenu(f.ctx.eventFor(f.ctx.player))
+  assert.equal(f.ctx.created[0].style.display, 'block')
+  await f.ctx.created[2].listeners.click(f.ctx.clickFor())
+  const sent = f.ctx.sent.find((message) => message.kind === 'HOVER_MEDIA_SEND')
+  assert.equal(sent?.mediaKind, 'video')
+  assert.equal(sent?.url, 'https://cdn.example/shadow.mp4')
+  f.ctx.__mediaSaverHoverVideoCleanup()
 })

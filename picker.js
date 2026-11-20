@@ -47,7 +47,7 @@
     for (
       let node = element;
       node instanceof Element;
-      node = node.parentElement
+      node = node.parentElement || node.getRootNode?.().host
     ) {
       const style = getComputedStyle(node)
       if (
@@ -72,8 +72,29 @@
       const direct = node.closest('img, video, audio')
       if (direct && visibleAt(direct, x, y)) return { element: direct }
     }
+    const video = globalThis.__mediaSaverMediaFallback?.coveredVideo?.(
+      path,
+      x,
+      y,
+      visibleAt
+    )
+    if (video) return video
     const player = globalThis.__mediaSaverMediaFallback?.audioPlayer?.(origin)
     if (player && visibleAt(player.anchor, x, y)) return player
+    const covered = globalThis.__mediaSaverMediaFallback?.coveredImage?.(
+      origin,
+      x,
+      y,
+      visibleAt
+    )
+    if (covered) return covered
+    const painted = globalThis.__mediaSaverMediaFallback?.paintedImage?.(
+      origin,
+      x,
+      y,
+      visibleAt
+    )
+    if (painted) return painted
     // A full-card link or overlay can sit above a pointer-events:none image.
     // Inspect hit elements and their descendants, but never scan the document
     // root, and refuse overlapping candidates instead of choosing arbitrarily.
@@ -233,6 +254,7 @@
     }
     try {
       if (kind === 'image') globalThis.__mediaSaverSelectedImage = element
+      if (kind === 'video') globalThis.__mediaSaverSelectedVideo = element
       const result = await chrome.runtime.sendMessage({
         kind: 'MEDIA_SELECTED',
         url,

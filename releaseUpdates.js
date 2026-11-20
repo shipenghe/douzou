@@ -1,6 +1,5 @@
 ;(() => {
-  // The release source is intentionally unset until this project has its own
-  // published GitHub repository. Never inherit another extension's releases.
+  // Derive the trusted release source from the installed manifest.
   const homepage = chrome.runtime.getManifest().homepage_url
   const repository =
     typeof homepage === 'string'
@@ -8,7 +7,7 @@
           homepage
         )?.[1]
       : null
-  const cacheKey = repository && `caiSaveReleaseCheck:${repository}`
+  const cacheKey = repository && `douzouReleaseCheck:${repository}`
   const latestReleaseUrl = `https://api.github.com/repos/${repository}/releases/latest`
   const releasesUrl = `https://github.com/${repository}/releases`
   const popupCacheTtl = 5 * 60 * 1000
@@ -29,7 +28,7 @@
     )
       return null
 
-    const fileName = `CaiSave-${tag}.zip`
+    const fileName = `DouZou-${tag}.zip`
     const downloadUrl = `${releasesUrl}/download/${tag}/${fileName}`
     if (
       !Array.isArray(assets) ||

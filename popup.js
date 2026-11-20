@@ -1,6 +1,14 @@
 const t = (value) => globalThis.MediaSaverI18n?.text(value) ?? value
-const localeReady = Promise.resolve(globalThis.MediaSaverI18n?.ready).then(() =>
+const versionBadge = document.getElementById('installed-version')
+const versionLabel = `v${chrome.runtime.getManifest().version}`
+versionBadge.textContent = versionLabel
+function applyLocale() {
   globalThis.MediaSaverI18n?.applyDOM()
+  const name = globalThis.MediaSaverI18n?.message('extensionName') || '兜走'
+  versionBadge.title = `${name} ${versionLabel}`
+}
+const localeReady = Promise.resolve(globalThis.MediaSaverI18n?.ready).then(
+  applyLocale
 )
 const selectionNode = document.getElementById('selection')
 const selectionDetailNode = document.getElementById('selection-detail')
@@ -667,11 +675,6 @@ if (chrome.storage?.onChanged) {
       .catch(() => {})
   })
 }
-const versionBadge = document.getElementById('installed-version')
-const versionLabel = `v${chrome.runtime.getManifest().version}`
-versionBadge.textContent = versionLabel
-versionBadge.title = `${t('采存 CaiSave')} ${versionLabel}`
-
 const settingsButton = document.getElementById('open-settings')
 if (settingsButton) {
   settingsButton.addEventListener('click', () => {
@@ -690,7 +693,7 @@ if (settingsButton) {
     .catch(() => {})
 }
 globalThis.MediaSaverI18n?.subscribe(() => {
-  globalThis.MediaSaverI18n.applyDOM()
+  applyLocale()
   if (currentState) render()
 })
 refresh()

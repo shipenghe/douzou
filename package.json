@@ -1,8 +1,8 @@
 {
-  "name": "caisave",
-  "version": "0.1.1",
+  "name": "douzou",
+  "version": "0.1.8",
   "private": true,
-  "description": "CaiSave — save selected web images, audio, and video locally.",
+  "description": "DouZou — save selected web images, audio, and video locally.",
   "type": "module",
   "scripts": {
     "build:i18n": "node buildI18n.mjs",

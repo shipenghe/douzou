@@ -646,6 +646,12 @@
   "updateAvailable": {
     "message": "An update is available"
   },
+  "updateBadge": {
+    "message": "Update"
+  },
+  "latestBadge": {
+    "message": "Latest"
+  },
   "latestRelease": {
     "message": "Latest release"
   },
@@ -892,8 +898,8 @@
     "description": "媒体保存"
   },
   "mediaSaverSettings": {
-    "message": "CaiSave settings",
-    "description": "采存设置"
+    "message": "DouZou settings",
+    "description": "兜走设置"
   },
   "downloadToComputer": {
     "message": "Download to computer",
@@ -974,6 +980,10 @@
   "browserDidNotStartDownload": {
     "message": "The browser did not start the download",
     "description": "浏览器未开始下载"
+  },
+  "couldNotTrackDownload": {
+    "message": "Couldn’t track the download. Try again",
+    "description": "无法记录下载状态，请重试"
   },
   "unsupportedMediaFileType": {
     "message": "Unsupported media file type",
@@ -1056,7 +1066,7 @@
     "description": "原文件"
   },
   "extensionName": {
-    "message": "CaiSave",
+    "message": "DouZou",
     "description": "插件名称"
   }
 }

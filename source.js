@@ -21,7 +21,11 @@
       if (typeof url !== 'string' || !url) return result
       const matches = (element) =>
         element?.isConnected && (element.currentSrc || element.src) === url
-      let media = image ? globalThis.__mediaSaverSelectedImage : null
+      let media = image
+        ? globalThis.__mediaSaverSelectedImage
+        : audio
+        ? null
+        : globalThis.__mediaSaverSelectedVideo
       if (!matches(media)) {
         const candidates = [
           ...document.querySelectorAll(image ? 'img' : message.mediaKind),

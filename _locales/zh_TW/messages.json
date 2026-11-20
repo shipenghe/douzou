@@ -646,6 +646,12 @@
   "updateAvailable": {
     "message": "有可用更新"
   },
+  "updateBadge": {
+    "message": "更新"
+  },
+  "latestBadge": {
+    "message": "已是最新版"
+  },
   "latestRelease": {
     "message": "最新发布"
   },
@@ -892,8 +898,8 @@
     "description": "媒体保存"
   },
   "mediaSaverSettings": {
-    "message": "采存设置",
-    "description": "采存设置"
+    "message": "兜走设置",
+    "description": "兜走设置"
   },
   "downloadToComputer": {
     "message": "下载到本机",
@@ -974,6 +980,10 @@
   "browserDidNotStartDownload": {
     "message": "浏览器未开始下载",
     "description": "浏览器未开始下载"
+  },
+  "couldNotTrackDownload": {
+    "message": "无法记录下载状态，请重试",
+    "description": "无法记录下载状态，请重试"
   },
   "unsupportedMediaFileType": {
     "message": "不支持该媒体文件类型",
@@ -1056,7 +1066,7 @@
     "description": "原文件"
   },
   "extensionName": {
-    "message": "采存 CaiSave",
+    "message": "兜走",
     "description": "插件名称"
   }
 }

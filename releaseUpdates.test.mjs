@@ -7,12 +7,15 @@ const source = await readFile(
   new URL('./releaseUpdates.js', import.meta.url),
   'utf8'
 )
-const repository = 'example/caisave'
+const manifest = JSON.parse(
+  await readFile(new URL('./manifest.json', import.meta.url), 'utf8')
+)
+const repository = 'shipenghe/douzou'
 const minute = 60 * 1000
 
 function release(version) {
   const tag = `v${version}`
-  const name = `CaiSave-${tag}.zip`
+  const name = `DouZou-${tag}.zip`
   return {
     tag_name: tag,
     draft: false,
@@ -130,12 +133,26 @@ test('opening settings rechecks a cached Latest result and refreshes the popup c
 
 test('drafts, prereleases, and untrusted or missing ZIPs do not trigger updates', async () => {
   const candidate = release('1.0.15')
+  const oldBrand = candidate.assets[0].name.replace('DouZou-', 'Douzou-')
   for (const remote of [
     { ...candidate, draft: true },
     { ...candidate, prerelease: true },
     { ...candidate, tag_name: 'v1.0.15-beta' },
     { ...candidate, assets: [] },
     { ...candidate, assets: [{ ...candidate.assets[0], state: 'new' }] },
+    {
+      ...candidate,
+      assets: [
+        {
+          ...candidate.assets[0],
+          name: oldBrand,
+          browser_download_url: candidate.assets[0].browser_download_url.replace(
+            candidate.assets[0].name,
+            oldBrand
+          ),
+        },
+      ],
+    },
     {
       ...candidate,
       assets: [
@@ -151,9 +168,21 @@ test('drafts, prereleases, and untrusted or missing ZIPs do not trigger updates'
   }
 })
 
+test('the shipped manifest connects the settings update flow to the public DouZou release', async () => {
+  const published = release(manifest.version)
+  const f = fixture(manifest.version, published, {}, manifest.homepage_url)
+  const result = await f.check(true)
+  assert.equal(result?.available, false)
+  assert.equal(result?.downloadUrl, published.assets[0].browser_download_url)
+  assert.equal(
+    f.requests[0]?.url,
+    `https://api.github.com/repos/${repository}/releases/latest`
+  )
+})
+
 test('older cache entries do not block a fresh check after upgrading', async () => {
   const oldCache = {
-    [`caiSaveReleaseCheck:${repository}`]: {
+    [`douzouReleaseCheck:${repository}`]: {
       release: { version: '1.0.14', downloadUrl: '' },
       expiresAt: 240 * minute,
     },
@@ -171,7 +200,7 @@ test('no update request or link exists until a release repository is configured'
     null,
     '',
     'https://example.net/',
-    'https://github.com/example/caisave/releases',
+    'https://github.com/shipenghe/douzou/releases',
   ]) {
     const f = fixture('0.1.0', release('0.2.0'), {}, homepageUrl)
     assert.equal(await f.check(), null)

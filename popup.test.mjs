@@ -17,7 +17,8 @@ function fixture(
   initial = {},
   tab = { id: 123, url: 'https://example.test/watch' },
   release = null,
-  translate = (value) => value
+  translate = (value) => value,
+  savedLocale = 'zh_CN'
 ) {
   const elements = Object.fromEntries(ids.map((id) => [id, {
     dataset: {}, hidden: false, disabled: false, textContent: '', title: '',
@@ -37,9 +38,11 @@ function fixture(
   let importError = null
   let stateHandler = null
   let previewHandler = async () => ({ ok: true, selection: null })
+  let locale = 'zh_CN'
+  let localeListener
   const chrome = {
     runtime: {
-      getManifest: () => ({ version: '0.1.1' }),
+      getManifest: () => ({ version: '0.1.8' }),
       async openOptionsPage() { calls.push('OPEN_OPTIONS') },
       async sendMessage(message) {
         calls.push(message.kind)
@@ -72,8 +75,15 @@ function fixture(
   vm.runInNewContext(source, {
     chrome, URL, setTimeout, clearTimeout,
     MediaSaverI18n: {
-      ready: Promise.resolve(), applyDOM() {}, text: translate,
-      subscribe() {},
+      ready: Promise.resolve().then(() => {
+        locale = savedLocale
+      }),
+      applyDOM() {}, text: translate,
+      message(key) {
+        if (key !== 'extensionName') return ''
+        return locale === 'en' ? 'DouZou' : '兜走'
+      },
+      subscribe(listener) { localeListener = listener },
     },
     MediaSaverVideoPlayback: { async read() { return null } },
     document: { getElementById(id) { return elements[id] } },
@@ -85,6 +95,10 @@ function fixture(
     setPermission(value) { permission = value },
     setStateHandler(value) { stateHandler = value },
     setPreviewHandler(value) { previewHandler = value },
+    setLocale(value) {
+      locale = value
+      localeListener()
+    },
     async ready() { await new Promise((resolve) => setImmediate(resolve)) },
     async click(id) { await elements[id].events.click(); await this.ready() },
   }
@@ -97,13 +111,13 @@ const selection = {
 
 test('popup has no receiving-canvas controls', () => {
   assert.doesNotMatch(html, /画布|target-card|set-target/)
-  assert.match(html, /采存 CaiSave/)
+  assert.match(html, /兜走/)
 })
 
 test('download is available without a canvas target', async () => {
   const f = fixture({ selection })
   await f.ready()
-  assert.equal(f.elements['installed-version'].title, '采存 CaiSave v0.1.1')
+  assert.equal(f.elements['installed-version'].title, '兜走 v0.1.8')
   assert.equal(f.elements['select-media'].disabled, false)
   assert.equal(f.elements['import-media'].hidden, false)
   assert.equal(f.elements['import-media'].textContent, '下载到本机')
@@ -111,6 +125,15 @@ test('download is available without a canvas target', async () => {
   assert.ok(f.calls.includes('IMPORT'))
   assert.equal(f.elements['selection'].textContent, '下载完成 · 音频')
   assert.equal(f.elements['media-feedback'].textContent, '已保存到本机')
+})
+
+test('the version tooltip follows the saved locale and later locale changes', async () => {
+  const f = fixture({}, undefined, null, undefined, 'en')
+  await f.ready()
+  const badge = f.elements['installed-version']
+  assert.equal(badge.title, `DouZou ${badge.textContent}`)
+  f.setLocale('zh_CN')
+  assert.equal(badge.title, `兜走 ${badge.textContent}`)
 })
 
 test('a selected video requests its source permission before download', async () => {

@@ -1,12 +1,18 @@
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises'
 import { zipSync } from 'fflate'
 const root = new URL('../', import.meta.url)
-const manifest = JSON.parse(
-  await readFile(new URL('manifest.json', root), 'utf8')
+const [manifest, pkg, lock] = await Promise.all(
+  ['manifest.json', 'package.json', 'package-lock.json'].map(async (file) =>
+    JSON.parse(await readFile(new URL(file, root), 'utf8'))
+  )
 )
-const pkg = JSON.parse(await readFile(new URL('package.json', root), 'utf8'))
-if (manifest.version !== pkg.version)
-  throw new Error('Package and manifest versions differ')
+if (
+  !manifest.version ||
+  [pkg.version, lock.version, lock.packages?.['']?.version].some(
+    (version) => version !== manifest.version
+  )
+)
+  throw new Error('Manifest, package, and package-lock versions must match')
 const files = {}
 async function addTree(directory) {
   for (const item of await readdir(new URL(directory, root), {
@@ -16,7 +22,7 @@ async function addTree(directory) {
     if (item.isDirectory()) await addTree(`${relative}/`)
     else if (directory === 'icons/' && !item.name.endsWith('.png')) continue
     else
-      files[`CaiSave/${relative}`] = new Uint8Array(
+      files[`DouZou/${relative}`] = new Uint8Array(
         await readFile(new URL(relative, root))
       )
   }
@@ -36,7 +42,7 @@ for (const item of await readdir(root, { withFileTypes: true })) {
         'mseRemux.NOTICE.md',
       ].includes(item.name))
   ) {
-    files[`CaiSave/${item.name}`] = new Uint8Array(
+    files[`DouZou/${item.name}`] = new Uint8Array(
       await readFile(new URL(item.name, root))
     )
   }
@@ -50,11 +56,11 @@ for (const file of [
   'download.html',
   'download.js',
 ]) {
-  if (!files[`CaiSave/${file}`])
+  if (!files[`DouZou/${file}`])
     throw new Error(`Missing runtime file: ${file}`)
 }
 const destination = new URL(
-  `dist/CaiSave-v${manifest.version}.zip`,
+  `dist/DouZou-v${manifest.version}.zip`,
   root
 )
 await mkdir(new URL('dist/', root), { recursive: true })

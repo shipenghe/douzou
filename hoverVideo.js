@@ -2,10 +2,12 @@
 // Registered only on webpages the user has already authorized.
 ;(async () => {
   if (globalThis.MediaSaverI18n) await globalThis.MediaSaverI18n.ready
+  const fallback = globalThis.__mediaSaverMediaFallback
   const t = (value) => globalThis.MediaSaverI18n?.text(value) ?? value
   globalThis.__mediaSaverHoverVideoCleanup?.()
   let media = null
   let mediaControl = null
+  let paintedImageAnchor = null
   let selectedUrl = null
   let lastPointer = null
   let stopped = false
@@ -52,9 +54,9 @@
   icon.alt = ''
   icon.addEventListener('error', () => {
     iconFailed = true
-    if (!busy) button.textContent = '↓'
+    if (!busy) button.textContent = '兜'
   })
-  icon.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAApBJREFUWIXNVz+I01AY/30vjVd6ilwavclF4mVqdrn1brmDUnC7buLQTUSEjo5KBxEOcTi4qbsU7NS5m0u6mDR26SRYpJwthGCfg5c0TV/SpNR6v+nxvpfv9/u+fN/7QwhB07Qd4tJzDlSIuME5drEBEGHCOZkEfOL0+73jOG5g8wcHDw9OZoSPAB5sgjQBQ8ZRswd2OxBwTf75HxMvgHGc2gO7TZqm7YCz/hYij2IImj2Sinv3XgJ4smVyALhLYFc5DlREVtnQUTgrB2Mf02YLXs+CZ1rLHt+8WljrmRa8nhV8FwUHKrnral9AoVpGoVoWyi5UyxjXG0LBYfLonEg0ETdY1lbzzLkj2dADoZ5pCaMMhJ8tB8Q5dnOixXJpHsmPk2dih6Es+dFNm60lEWr7IjEgJhQQSeUqhAXHronxKRSwTdxMAX6RJRVVWqzyJSzCcb0B2dCFvZ4Vvq84xP6CdcjjiMKtG4UwA3HwW0qUznBbjuuN1AGkFhCOrlAtLxBEd025lP73pe6CaBqT0p2leDO14arUeqYlPCc2JiBJxDrkACApSvG1yCAbOvJHhwABs++jBZvb6UIu6ZD21URy2dBx58VTSPtqcCynFqBcvoVs6JDuq3A73SV7eC4u8vzRIfLHh5ANPdtGlBarii3NIXUzzwKEdsKsR3MYab7N/X00LN+KvJ4VOFDbF5m35ug9UgQiTHKckwnwx1HjtNmCXJrf6dbNRNLGxDmZUlFRiwCORQv8Sl+H3DMtuJ0ufr27jF1DoPP//jBhjuO4jKO2ZXIwjprjOC4DAHtgtxnHKYDhFriH/rsQACR/dvRz1FeKex8I7Aqg20RQANzaBCMRJgB9IdA5aFbtf+t/9W1/AHd0IyDQKCW2AAAAAElFTkSuQmCC'
+  icon.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAABTJJREFUWEfFl21sU1UYx//nri/Ylr1JBxvoOuhGmIOB0YQ3pYvGyaYY0RExoM5EQeKUCMT5RTY/CAri4hiCaDS4OGU6jQkixrHOsIHDZGG8ZVvn0KEMJ3tt1xXae8w5d7e9ve26rWg8X3rv6fM8/9/zPOecey/B/zzIzepbdxXbWAzHtp32aGJFBWB9p7gEBCuCBClsEJEzFgj3YaBbdvJfeUwagAcSYVcL8UoIsKkF+HwMtnNBH0rVfpMCYOJqATkTdYbhhOU5xys7c6KqgHVPcZ3S2S++p7gOFPUMzi/MWgKUysBjVWjSFVD20b8WKOpZW8KVWhYO1zYWa0wA+l2R3mMeupcS4R4iIpNSsZUIwqHl9eYP3YQs9xAErfoUL3bEwaebNf+FdoHiKQLMvTzQ6nZ6+s/MS7qrvDwv3RNul/gBGGnTwo5mQ7xxWZtLu2663pcdG0MzlU4dF/QdaZ2wEIKYMbact3bm0tqqhDm5icYUpckpUPxECakXfeTk+w+l9oWsgeGmZ9eAis8TQu7r7PEizawJ1nAToFkzRPuFqZH2e5cpZajSumpqnz4urBmltBYUH1Tkzz7sbwE9XBAzYjFddo7QGRs/+hvt3TfwxUtJsCgh3ATUrgOoFFe43QLx90shIiIR8Fb2BvTpY/3/nbd/y6/vsK2S5ii6rzpPz6pes8bHW9DX/Ez8LV6hi1JqeqOmH00dHuQtNOBOiw6L0/WS0wgBPa7jl9rlNmiW2TjAjQZ7CMibizahXxcoVHXpc9wvc8XDEgQhTo2b3lb2aFo/B2AVcKeaygjBiz+eHcGSDD0OHh9E2dFBfF6UJEGEAZBT9DbYceNEYE0qAeTsmW3Pb22wPb0VoHTv3rzZRUG7wHO68HGRoloO+kT5XzjVLi3czStjsTknPqQCyvorIRjAN1UH/H+bUzN45j2XWmG2zAWhQkF5XuqXQQBDDeuTNDqNHRTzmDADYINlv9iqHxeAtcNT9Qn32TItFzWVFX6Agu0HA6wEF73EZ9ufa+UCQeeA++fC/SDYUHZ0YDRzxUqO0AL1WmAVaGis4yWXs5cJKHCgYmXaRvk+CGD4dOFaQvGZsrT+6zEA1P1n9upFqIxHgCfLV6ZVBQE8cPIr/ojMJL3ndpDGHSCwhkAoANgW1C6zhd0BkQGoo8vY/ppb68xidj8seayE3H/yaxsBrVMKrhVakYVrmE+uBaYVAGErpJhUV2BY48S1KVfgJb4r12PcyYF2kBzegkOOE7TF5cKZYVdIbAbDRtb1XqBZi6ze3oj65xITUZn+CJwaAxdlgwEoR7bBiPVJSchOXkSkc2CgjTa2tGP1tncx/cG7YZqTAqN15niJIqvXf6TjXGJCRHuX4w9cPfYLtzm0oQBLF2SAxGWEAiijyDBsbiJASl8myIYs6hy9Z3M1uzZPDCBcSqbRyhitgaedy/EnNzXqtXB1dsMnikhLMePCrxKEetwUQKQ6pyZPw/fvvQqTYQryXn4bZx1dEwQYbGOvVLYZuZvG7Xskg3iTAY0flyJhqgHrXt+H2qbzYc27j+1jR6CdxGZIu4COAqzeVobGlraoIW6NM0Gn1aDfOQxLshkXO8O3gAOAlpK4uSUSQF+7DQKt2/3pEeyuPBI1wEQct67Lx9b1+cEA/2YVIkGoxZmt/1kgV4FN/heVCIiD738ZNOhhRAdaSwAifcWMgrBfdkhFO6RyA0sXpPOFBx8pJQnp/reXsK/lapBoxYP9pEWnjjXuh4nUGpF/AU96iALPVJmxOsY/j/hpOY0JURAAAAAASUVORK5CYII='
   button.append(icon)
   const notice = document.createElement('div')
   notice.className = 'notice'
@@ -79,7 +81,7 @@
     for (
       let node = element;
       node instanceof Element;
-      node = node.parentElement
+      node = node.parentElement || node.getRootNode?.().host
     ) {
       const computed = getComputedStyle(node)
       if (
@@ -105,39 +107,6 @@
     return element instanceof HTMLImageElement
       ? '下载图片到本机'
       : '下载视频到本机'
-  }
-  function opaqueBackdrop(style) {
-    const background = style.backgroundImage
-    let opacity = 0
-    if (background && background !== 'none') {
-      // Pexels covers each photo with a translucent gradient. Only accept
-      // computed gradients with explicit alpha colors; image URLs and unknown
-      // paint functions remain blockers rather than selecting through them.
-      const functions = [...background.matchAll(/([\w-]+)\(/g)].map(
-        (match) => match[1]
-      )
-      const gradients = functions.filter((name) =>
-        /^(?:repeating-)?(?:linear|radial|conic)-gradient$/.test(name)
-      ).length
-      const colors = [...background.matchAll(/rgba\([^()]*,\s*([\d.]+)\s*\)/g)]
-      if (
-        !gradients ||
-        !colors.length ||
-        functions.length !== gradients + colors.length
-      )
-        return true
-      const maxAlpha = Math.max(...colors.map((match) => Number(match[1])))
-      // Use the most opaque stop as a bound for every layer. Stacked gradients
-      // can hide an image even when each individual gradient is translucent.
-      opacity = 1 - (1 - maxAlpha) ** gradients
-    }
-    const color = style.backgroundColor
-    if (color && color !== 'transparent') {
-      const rgba = color.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)$/i)
-      if (rgba) opacity = 1 - (1 - opacity) * (1 - Number(rgba[1]))
-      else return true
-    }
-    return opacity >= 0.95
   }
   function resolveMedia(candidates, x, y) {
     if (candidates.size === 1) return [...candidates][0]
@@ -184,8 +153,14 @@
     }
     const origin = path.find((node) => node instanceof Element)
     if (!origin) return null
-    const player = globalThis.__mediaSaverMediaFallback?.audioPlayer?.(origin)
+    const video = fallback?.coveredVideo?.(path, x, y, visibleAt)
+    if (video) return video
+    const player = fallback?.audioPlayer?.(origin)
     if (player && visibleAt(player.anchor, x, y, true)) return player
+    const covered = fallback?.coveredImage?.(origin, x, y, visibleAt)
+    if (covered) return covered
+    const painted = fallback?.paintedImage?.(origin, x, y, visibleAt)
+    if (painted) return painted
     const dialog = origin.closest(
       'dialog, [role="dialog"], [aria-modal="true"]'
     )
@@ -197,7 +172,8 @@
         layer = layer.parentElement
       ) {
         if (layer.contains(media)) continue
-        if (opaqueBackdrop(getComputedStyle(layer))) return true
+        if (!fallback || fallback.opaqueBackdrop(getComputedStyle(layer)))
+          return true
       }
       return false
     }
@@ -238,6 +214,7 @@
     serial++
     media = null
     mediaControl = null
+    paintedImageAnchor = null
     selectedUrl = null
     host.style.display = 'none'
     notice.hidden = true
@@ -307,7 +284,7 @@
     if ((event.composedPath?.() || []).includes(host)) return
     lastPointer = { x: event.clientX, y: event.clientY }
     const hit = findMedia(event)
-    if (!hit) {
+    if (!hit?.element) {
       hide()
       return
     }
@@ -319,6 +296,7 @@
     if (!allowed) return hide()
     media = candidate
     mediaControl = control
+    paintedImageAnchor = candidate.tagName === 'IMG' ? hit.anchor ?? null : null
     selectedUrl = candidateUrl
     const anchor = selectionAnchor()
     const audio = candidate.tagName === 'AUDIO'
@@ -334,8 +312,13 @@
   function selectionAnchor() {
     if (!media?.isConnected || (media.currentSrc || media.src) !== selectedUrl)
       return null
+    if (paintedImageAnchor) {
+      const { x, y } = lastPointer
+      const painted = fallback.paintedImage(media, x, y, visibleAt, host)
+      return painted?.anchor === paintedImageAnchor ? paintedImageAnchor : null
+    }
     if (!mediaControl) return media
-    const player = globalThis.__mediaSaverMediaFallback.audioPlayer(mediaControl)
+    const player = fallback.audioPlayer(mediaControl)
     return player?.element === media ? player.anchor : null
   }
   function updatePosition() {
@@ -392,6 +375,7 @@
   function changedSelection() {
     media = null
     mediaControl = null
+    paintedImageAnchor = null
     selectedUrl = null
     clearTimeout(selectionTimer)
     clearTimeout(idleTimer)
@@ -447,6 +431,7 @@
       if (!selectionAnchor() || media !== selected || selectedUrl !== url)
         return changedSelection()
       if (mediaKind === 'image') globalThis.__mediaSaverSelectedImage = selected
+      if (mediaKind === 'video') globalThis.__mediaSaverSelectedVideo = selected
       const source =
         mediaKind === 'image'
           ? { displayUrl: transferUrl }
@@ -477,7 +462,7 @@
       busy = false
       button.disabled = !selectionAnchor()
       button.setAttribute('aria-busy', 'false')
-      button.textContent = iconFailed ? '↓' : ''
+      button.textContent = iconFailed ? '兜' : ''
       if (!iconFailed) button.append(icon)
     }
   }

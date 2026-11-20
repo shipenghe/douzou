@@ -27,6 +27,8 @@ function fixture({
   outcome = 'complete',
   sourceBlob = false,
   storageFailure = false,
+  sourceDuration,
+  matchesFragmentedVideoDuration,
 } = {}) {
   const storage = {}
   const downloads = []
@@ -175,7 +177,7 @@ function fixture({
       },
       async sendMessage(_tabId, message) {
         if (message.kind === 'READ_MEDIA_PREVIEW')
-          return { ok: true, title: '页面标题' }
+          return { ok: true, title: '页面标题', duration: sourceDuration }
         if (message.kind === 'READ_DISPLAYED_IMAGE')
           return { ok: false, code: 'DISPLAYED_IMAGE_UNAVAILABLE' }
         if (message.kind === 'READ_CACHED_AUDIO')
@@ -261,6 +263,7 @@ function fixture({
       onTabUpdated: async () => {},
     },
     MediaSaverVideoPlayback: { replace: async () => {} },
+    __mediaSaverMseRemux: { matchesFragmentedVideoDuration },
     __mediaSaverInspectAudio: async () => ({
       mime: 'audio/mpeg',
       duration: 42,
@@ -322,6 +325,51 @@ test('retains audio format and duration for a local music file', async () => {
   assert.match(f.downloads[0].filename, /^song \d{14}\.mp3$/)
   assert.deepEqual(Buffer.from(await f.downloads[0].blob.arrayBuffer()), bytes)
   assert.equal(f.storage.mediaActivity.duration, 42)
+})
+
+test('uses the selected player duration to approve full fragmented MP4 downloads, including alternate sources', async () => {
+  function box(type, payload = '') {
+    const header = Buffer.alloc(8)
+    header.writeUInt32BE(8 + payload.length)
+    header.write(type, 4, 'ascii')
+    return Buffer.concat([header, Buffer.from(payload)])
+  }
+  const bytes = Buffer.concat([box('ftyp', 'isom'), box('moov'), box('moof'), box('mdat', 'data')])
+  const direct = 'https://example.com/video.mp4'
+  const empty = 'https://example.com/unavailable.mp4'
+  const responseFor = (url) =>
+    url === empty
+      ? new Response(null, { status: 404 })
+      : new Response(bytes, { headers: { 'content-type': 'video/mp4' } })
+  for (const entry of [
+    { url: direct, sourceDuration: 15, expected: true },
+    { url: empty, sourceDuration: 15, expected: true },
+    { url: direct, sourceDuration: 30, expected: false },
+    { url: direct, sourceDuration: undefined, expected: false },
+  ]) {
+    const calls = []
+    const f = fixture({
+      sourceDuration: entry.sourceDuration,
+      matchesFragmentedVideoDuration: async (blob, expectedDuration) => {
+        calls.push(expectedDuration)
+        assert.deepEqual(Buffer.from(await blob.arrayBuffer()), bytes)
+        return expectedDuration === 15
+      },
+    })
+    f.context.fetch = responseFor
+    f.storage.selection = {
+      ...selection('video', entry.url),
+      videoCandidates: entry.url === empty ? [direct] : [],
+    }
+    const result = await f.send({ kind: 'IMPORT' })
+    assert.deepEqual(calls, [entry.sourceDuration])
+    assert.equal(result.ok, entry.expected)
+    assert.equal(f.downloads.length, Number(entry.expected))
+    if (entry.expected) {
+      assert.match(f.downloads[0].filename, /\.mp4$/)
+      assert.deepEqual(Buffer.from(await f.downloads[0].blob.arrayBuffer()), bytes)
+    }
+  }
 })
 
 test('marks an interrupted browser download as failed and keeps the selection', async () => {
