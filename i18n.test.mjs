@@ -142,7 +142,10 @@ test('invalid saved settings follow browser; a failed save leaves the active pre
   assert.equal(i18n.locale(), 'en')
   await assert.rejects(i18n.setPreference('fr'))
 })
-async function openOptions(release = null) {
+async function openOptions(
+  release = null,
+  { userAgent = 'Chrome/140.0', failOpen = false } = {}
+) {
   const nodes = Object.fromEntries(
     [
       'language',
@@ -152,6 +155,7 @@ async function openOptions(release = null) {
       'version-detail',
       'update-link',
       'latest-badge',
+      'open-extension-details',
     ].map((id) => [
       id,
       {
@@ -174,12 +178,19 @@ async function openOptions(release = null) {
     getElementById: (id) => nodes[id],
     querySelectorAll: () => [],
   }
-  const { i18n, context, saved } = load('en', storage(), { document })
+  const { i18n, context, saved } = load('en', storage(), {
+    document,
+    navigator: { userAgent },
+  })
   const openedUrls = []
   context.chrome.tabs = {
-    create: async ({ url }) => openedUrls.push(url),
+    create: async ({ url }) => {
+      if (failOpen) throw new Error('Browser rejected new tab')
+      openedUrls.push(url)
+    },
   }
   context.chrome.runtime = {
+    id: 'abcdefghijklmnopabcdefghijklmnop',
     getManifest: () => ({ version: '1.0.14' }),
     sendMessage: async () => ({ ok: true, release }),
   }
@@ -188,6 +199,37 @@ async function openOptions(release = null) {
   await new Promise((r) => setImmediate(r))
   return { nodes, saved, openedUrls }
 }
+
+test('settings open the installed extension details in Chrome or Edge', async () => {
+  const chrome = await openOptions()
+  await chrome.nodes['open-extension-details'].events.click()
+  assert.deepEqual(chrome.openedUrls, [
+    'chrome://extensions/?id=abcdefghijklmnopabcdefghijklmnop',
+  ])
+
+  const edge = await openOptions(null, {
+    userAgent: 'Chrome/140.0 Edg/140.0',
+  })
+  await edge.nodes['open-extension-details'].events.click()
+  assert.deepEqual(edge.openedUrls, [
+    'edge://extensions/?id=abcdefghijklmnopabcdefghijklmnop',
+  ])
+})
+
+test('a blocked extension details tab shows the fallback tip in the active language', async () => {
+  const { nodes, saved } = await openOptions(null, { failOpen: true })
+  await nodes['open-extension-details'].events.click()
+  assert.equal(nodes.status.dataset.kind, 'error')
+  assert.equal(
+    nodes.status.textContent,
+    'Couldn’t open extension details. Open the extensions page from the browser menu.'
+  )
+  saved.emit('zh_CN')
+  assert.equal(
+    nodes.status.textContent,
+    '无法打开扩展详情，请从浏览器菜单打开扩展管理页。'
+  )
+})
 
 test('options save immediately, sync their labels, and retain the last saved value on failure', async () => {
   const { nodes, saved } = await openOptions()

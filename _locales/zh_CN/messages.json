@@ -661,6 +661,18 @@
   "updateCheckUnavailable": {
     "message": "暂时无法检查更新"
   },
+  "installLocationTitle": {
+    "message": "安装位置"
+  },
+  "installLocationHint": {
+    "message": "在浏览器扩展详情页点击显示的目录路径，即可在文件管理器中定位插件。"
+  },
+  "viewExtensionDetails": {
+    "message": "查看扩展详情和安装目录"
+  },
+  "extensionDetailsOpenFailed": {
+    "message": "无法打开扩展详情，请从浏览器菜单打开扩展管理页。"
+  },
   "text_2cd0f3be8738": {
     "message": "取消",
     "description": "取消"

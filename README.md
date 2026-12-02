@@ -1,10 +1,10 @@
-# 兜走 DouZou · v0.1.8
+# 兜走 DouZou · v0.1.9
 
 兜走 DouZou 是独立的 Chrome / Edge 扩展，可将网页中选中的图片、视频和音频保存到浏览器所在电脑的下载目录。无需账号或接收页面。扩展目前通过本地加载安装，尚未上架应用商店。
 
 ## 安装
 
-1. 打开 [GitHub 最新发布](https://github.com/shipenghe/douzou/releases/latest)，从 Assets 下载 `DouZou-v0.1.8.zip`。
+1. 打开 [GitHub 最新发布](https://github.com/shipenghe/douzou/releases/latest)，从 Assets 下载 `DouZou-v0.1.9.zip`。
 2. 解压并保留其中的 `DouZou` 文件夹。
 3. 在 Chrome 的 `chrome://extensions` 或 Edge 的 `edge://extensions` 开启开发者模式，选择“加载已解压的扩展程序”，再选择上一步的文件夹。
 
@@ -27,6 +27,8 @@ QQ 音乐等使用自定义播放栏的网站，先播放歌曲，再右键歌�
 
 解压新版 ZIP，把其中的文件复制到原来的扩展目录并覆盖，保持路径不变，再到浏览器扩展管理页点击“重新加载”。使用过本地测试版的用户需要先手动更新一次，之后即可从设置页检查 GitHub 更新。
 
+找不到原扩展目录时，可在设置页点击「查看扩展详情和安装目录」。在浏览器详情页点击显示的目录路径，即可在文件管理器中定位。
+
 ## 支持范围
 
 - 扩展识别页面中的 `img`、`video`、`audio` 元素，也能选取部分画廊遮罩下的图片、嵌套播放器和隐藏音频。网页背景图、画布绘制内容以及无法访问的跨域内嵌播放器不在支持范围内。
@@ -44,8 +46,8 @@ npm test
 npm run package
 ```
 
-`npm run package` 会先构建，再生成 `dist/DouZou-v0.1.8.zip`。要直接调试源码，运行 `npm run build` 生成语言资源和视频组装 bundle，随后加载工程根目录。测试使用 `fixtures/` 中的样本，普通测试无需 FFmpeg。安装包只包含运行文件、说明和第三方许可证。
+`npm run package` 会先构建，再生成 `dist/DouZou-v0.1.9.zip`。要直接调试源码，运行 `npm run build` 生成语言资源和视频组装 bundle，随后加载工程根目录。测试使用 `fixtures/` 中的样本，普通测试无需 FFmpeg。安装包只包含运行文件、说明和第三方许可证。
 
-发布时，将同一版本的 ZIP 附到 [兜走的 GitHub Release](https://github.com/shipenghe/douzou/releases)，例如为 `v0.1.8` 上传 `DouZou-v0.1.8.zip`。
+发布时，将同一版本的 ZIP 附到 [兜走的 GitHub Release](https://github.com/shipenghe/douzou/releases)，例如为 `v0.1.9` 上传 `DouZou-v0.1.9.zip`。
 
 English instructions: [README.en.md](README.en.md).

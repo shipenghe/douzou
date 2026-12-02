@@ -105,6 +105,45 @@ section {
   background: white;
   box-shadow: 0 6px 28px #32263d06;
 }
+.installation-section {
+  margin-top: 14px;
+}
+.installation-section h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.installation-section .hint {
+  margin-top: 10px;
+}
+.installation-section button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #ded9e2;
+  border-radius: 10px;
+  background: #fbfafb;
+  color: #28262b;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.button-arrow {
+  flex: none;
+  font-size: 16px;
+  line-height: 1;
+}
+.installation-section button:hover {
+  background: #f2eff3;
+}
+.installation-section button:focus-visible {
+  outline: 2px solid #73a585;
+  outline-offset: 3px;
+}
 label {
   display: block;
   font-size: 14px;

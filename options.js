@@ -7,7 +7,8 @@
   const versionDetail = document.getElementById('version-detail')
   const updateLink = document.getElementById('update-link')
   const latestBadge = document.getElementById('latest-badge')
-  let statusMessage = ''
+  const detailsButton = document.getElementById('open-extension-details')
+  let statusKey = ''
   let release
   const installedVersion = chrome.runtime.getManifest().version
   version.textContent = `v${installedVersion}`
@@ -37,7 +38,7 @@
   function render() {
     i18n.applyDOM()
     select.value = i18n.preference()
-    status.textContent = i18n.text(statusMessage)
+    status.textContent = i18n.message(statusKey)
     renderVersion()
   }
   i18n.subscribe(render)
@@ -45,16 +46,32 @@
     if (release?.available && release.releaseUrl)
       void chrome.tabs.create({ url: release.releaseUrl }).catch(() => {})
   })
+  detailsButton.addEventListener('click', async () => {
+    if (statusKey === 'extensionDetailsOpenFailed') {
+      statusKey = ''
+      status.textContent = ''
+    }
+    const browser = navigator.userAgent.includes('Edg/') ? 'edge' : 'chrome'
+    try {
+      await chrome.tabs.create({
+        url: `${browser}://extensions/?id=${chrome.runtime.id}`,
+      })
+    } catch {
+      statusKey = 'extensionDetailsOpenFailed'
+      status.dataset.kind = 'error'
+      render()
+    }
+  })
   select.addEventListener('change', async () => {
     select.disabled = true
-    statusMessage = ''
+    statusKey = ''
     status.textContent = ''
     try {
       await i18n.setPreference(select.value)
-      statusMessage = '设置已保存'
+      statusKey = 'text_bd03c0aad701'
       status.dataset.kind = 'success'
     } catch {
-      statusMessage = '无法保存设置，请重试'
+      statusKey = 'text_22800e64b52c'
       status.dataset.kind = 'error'
     } finally {
       render()
