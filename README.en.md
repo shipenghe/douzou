@@ -37,8 +37,6 @@ If you cannot find the folder, choose **View extension details and installation 
 - **If a download fails**, check that the browser grants access to the media source. It may be served by a different CDN domain. Each item has a 200 MiB acquisition limit. Protected media and some segmented formats are unsupported.
 - **Site access** lets DouZou detect media and prepare video locally. It downloads the file when you choose to save it. You can restrict site access on the browser’s extensions page.
 
-To send media to a Forge or Tusi canvas, use [Forge Anywhere](https://github.com/shipenghe/forge-anywhere).
-
 ## Develop
 
 Node.js 20 or newer is required.
@@ -50,3 +48,12 @@ npm run package
 ```
 
 `npm run package` creates `dist/DouZou-v0.1.11.zip`. To work from source, run `npm run build` and load the repository root. The committed fixture lets you run regular tests without FFmpeg.
+
+## More extensions
+
+<table>
+  <tr>
+    <td><a href="https://github.com/shipenghe/forge-anywhere/blob/main/README.en.md"><img src="https://raw.githubusercontent.com/shipenghe/forge-anywhere/main/icons/icon48.png" width="48" height="48" alt="Forge Anywhere"></a></td>
+    <td><strong><a href="https://github.com/shipenghe/forge-anywhere/blob/main/README.en.md">Forge Anywhere</a></strong><br>Send images, videos, and audio from webpages to a Forge or Tusi canvas.</td>
+  </tr>
+</table>

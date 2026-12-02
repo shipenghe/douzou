@@ -37,8 +37,6 @@
 - **下载失败**时，检查浏览器是否允许访问素材来源。媒体可能由另一个 CDN 域名提供。单次获取上限为 200 MiB，受保护的媒体和部分分段格式不受支持。
 - **网站访问权限**用于识别素材和在本地准备视频。兜走只在你选择保存后下载文件。可在扩展管理页限制网站访问。
 
-需要把素材发往 Forge 或 Tusi 画布时，可以用 [Forge Anywhere](https://github.com/shipenghe/forge-anywhere)。
-
 ## 开发
 
 需要 Node.js 20 或更新版本。
@@ -50,3 +48,12 @@ npm run package
 ```
 
 `npm run package` 生成 `dist/DouZou-v0.1.11.zip`。从源码调试时运行 `npm run build`，再加载仓库根目录。测试使用仓库内的样本，普通测试无需 FFmpeg。
+
+## 其他插件
+
+<table>
+  <tr>
+    <td><a href="https://github.com/shipenghe/forge-anywhere#readme"><img src="https://raw.githubusercontent.com/shipenghe/forge-anywhere/main/icons/icon48.png" width="48" height="48" alt="Forge Anywhere"></a></td>
+    <td><strong><a href="https://github.com/shipenghe/forge-anywhere#readme">Forge Anywhere</a></strong><br>把网页图片、视频和音频发送到 Forge 或 Tusi 画布。</td>
+  </tr>
+</table>
