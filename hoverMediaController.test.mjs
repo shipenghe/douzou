@@ -65,8 +65,10 @@ function fixture({ origins = [], tabs = [] } = {}) {
       },
     },
     scripting: {
-      getRegisteredContentScripts: async ({ ids }) =>
-        scripts.filter((script) => ids.includes(script.id)),
+      getRegisteredContentScripts: async ({ ids } = {}) =>
+        ids
+          ? scripts.filter((script) => ids.includes(script.id))
+          : scripts.slice(),
       unregisterContentScripts: async ({ ids }) => {
         calls.push(['unregister', ids])
         if (unregisterFails) throw new Error('unregister failed')
@@ -233,14 +235,18 @@ test('upgrades the old video-only entry without changing MSE or unrelated regist
   const f = fixture({ origins: ['https://media.example/*'] })
   f.scripts.push(
     {
-      id: 'media-saver-hover-video',
+      id: 'legacy-media-entry',
       matches: ['http://*/*', 'https://*/*'],
       js: ['videoCandidates.js', 'hoverVideo.js'],
     },
-    { id: 'media-saver-mse-auto-main' },
+    { id: 'media-saver-mse-auto-main', js: ['mseCaptureMain.js'] },
     { id: 'unrelated' }
   )
   await f.api.recover()
+  assert.equal(
+    f.scripts.filter((script) => script.id === 'legacy-media-entry').length,
+    0
+  )
   assert.equal(
     f.scripts.filter((script) => script.id === 'media-saver-hover-video').length,
     1
@@ -254,7 +260,7 @@ test('upgrades the old video-only entry without changing MSE or unrelated regist
     1
   )
   assert.deepEqual(plain(f.calls.find((call) => call[0] === 'unregister')[1]), [
-    'media-saver-hover-video',
+    'legacy-media-entry',
   ])
 })
 

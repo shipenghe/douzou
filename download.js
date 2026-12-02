@@ -11,7 +11,7 @@ function decodeBase64(value) {
   return bytes
 }
 
-function handle(message) {
+async function handle(message) {
   const { transferId, kind } = message
   if (typeof transferId !== 'string' || !transferId) throw new Error('传输无效')
   if (kind === 'DOWNLOAD_BUFFER_BEGIN') {
@@ -48,14 +48,25 @@ function handle(message) {
   if (kind === 'DOWNLOAD_BUFFER_END') {
     if (buffer.url || buffer.received !== buffer.size)
       throw new Error('媒体传输不完整')
-    const mime =
+    let mime =
       typeof message.mime === 'string' &&
       /^(image|video|audio)\//.test(message.mime)
         ? message.mime
         : buffer.mime
-    buffer.url = URL.createObjectURL(new Blob(buffer.chunks, { type: mime }))
+    let blob = new Blob(buffer.chunks, { type: mime })
+    if (message.mediaKind === 'image') {
+      // The shared preflight has already validated these bytes. Use their
+      // format to name the local file even when the response MIME is wrong.
+      const header = new Uint8Array(await blob.slice(0, 32).arrayBuffer())
+      const format = globalThis.__mediaSaverImagePreflight.formatOf(header)
+      if (!['jpeg', 'png', 'webp'].includes(format))
+        throw new Error('不支持该图片格式')
+      mime = `image/${format}`
+      if (blob.type !== mime) blob = blob.slice(0, blob.size, mime)
+    }
+    buffer.url = URL.createObjectURL(blob)
     buffer.chunks = []
-    return { ok: true, url: buffer.url }
+    return { ok: true, url: buffer.url, mime }
   }
   if (kind === 'DOWNLOAD_BUFFER_RELEASE' || kind === 'DOWNLOAD_BUFFER_ABORT') {
     if (buffer.url) URL.revokeObjectURL(buffer.url)
@@ -71,9 +82,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ ok: false, error: '无效的插件请求来源' })
     return
   }
-  try {
-    sendResponse(handle(message))
-  } catch (error) {
+  handle(message).then(sendResponse, (error) =>
     sendResponse({ ok: false, error: error?.message || '下载失败' })
-  }
+  )
+  return true
 })

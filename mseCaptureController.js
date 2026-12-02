@@ -14,6 +14,23 @@
   let queue = Promise.resolve()
   let expiryTimer
 
+  async function retireOldRegistrations() {
+    const known = new Set([...SCRIPT_IDS, ...AUTO_SCRIPT_IDS])
+    const scripts = await chrome.scripting.getRegisteredContentScripts()
+    const ids = scripts
+      .filter(
+        (script) =>
+          !known.has(script.id) &&
+          Array.isArray(script.js) &&
+          script.js.some(
+            (file) =>
+              file === 'mseCaptureMain.js' || file === 'mseCaptureBridge.js'
+          )
+      )
+      .map((script) => script.id)
+    if (ids.length) await chrome.scripting.unregisterContentScripts({ ids })
+  }
+
   function serial(task) {
     const pending = queue.then(task, task)
     queue = pending.catch(() => {})
@@ -48,6 +65,7 @@
     await chrome.storage.session.set({ [AUTO_DENIALS]: entries })
   }
   async function unregisterAuto() {
+    await retireOldRegistrations()
     const scripts = await chrome.scripting.getRegisteredContentScripts({
       ids: AUTO_SCRIPT_IDS,
     })
@@ -57,6 +75,7 @@
     if (ids.length) await chrome.scripting.unregisterContentScripts({ ids })
   }
   async function registerAuto() {
+    await retireOldRegistrations()
     const existing = await chrome.scripting.getRegisteredContentScripts({
       ids: AUTO_SCRIPT_IDS,
     })
@@ -271,6 +290,7 @@
     await chrome.storage.session.set({ [AUTO_SESSIONS]: sessions })
   }
   async function unregister() {
+    await retireOldRegistrations()
     const scripts = await chrome.scripting.getRegisteredContentScripts({
       ids: SCRIPT_IDS,
     })

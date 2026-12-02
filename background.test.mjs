@@ -12,6 +12,10 @@ const downloadSource = await readFile(
   new URL('./download.js', import.meta.url),
   'utf8'
 )
+const localDeliverySource = await readFile(
+  new URL('./localDelivery.js', import.meta.url),
+  'utf8'
+)
 const imagePreflight = await readFile(
   new URL('./imagePreflight.js', import.meta.url),
   'utf8'
@@ -113,6 +117,7 @@ function fixture({
       },
       async createDocument() {
         offscreenExists = true
+        vm.runInContext(imagePreflight, offscreenContext)
         vm.runInContext(downloadSource, offscreenContext)
       },
     },
@@ -286,6 +291,7 @@ function fixture({
     checkMediaSaverRelease: async () => null,
   })
   vm.runInContext(imagePreflight, context)
+  vm.runInContext(localDeliverySource, context)
   vm.runInContext(backgroundSource, context)
   function send(message, sender = extensionSender) {
     return new Promise((resolve) =>
@@ -478,12 +484,13 @@ test('cancels a download if its completion state cannot be tracked', async () =>
   assert.equal(f.objectUrls.size, 0)
 })
 
-test('saves a page-owned PNG blob through source chunks without a canvas', async () => {
-  const f = fixture({ sourceBlob: true })
+test('saves a page-owned PNG blob with an opaque URL and generic MIME', async () => {
+  const f = fixture({ sourceBlob: true, mime: 'application/octet-stream' })
   f.storage.selection = selection('image', 'blob:https://example.com/opaque')
   const result = await f.send({ kind: 'IMPORT' })
   assert.equal(result.ok, true)
   assert.match(f.downloads[0].filename, /\.png$/)
+  assert.equal(f.downloads[0].blob.type, 'image/png')
   assert.deepEqual(Buffer.from(await f.downloads[0].blob.arrayBuffer()), PNG)
 })
 

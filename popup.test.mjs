@@ -44,7 +44,7 @@ function fixture(
   let localeListener
   const chrome = {
     runtime: {
-      getManifest: () => ({ version: '0.1.10' }),
+      getManifest: () => ({ version: '0.1.11' }),
       async openOptionsPage() { calls.push('OPEN_OPTIONS') },
       async sendMessage(message) {
         calls.push(message.kind)
@@ -98,6 +98,7 @@ function fixture(
     setStateHandler(value) { stateHandler = value },
     setPreviewHandler(value) { previewHandler = value },
     setPlaybackReader(value) { playbackReader = value },
+    change(changes) { storageListener(changes, 'session') },
     changeActivity() { storageListener({ mediaActivity: {} }, 'session') },
     setLocale(value) {
       locale = value
@@ -121,7 +122,7 @@ test('popup has no receiving-canvas controls', () => {
 test('download is available without a canvas target', async () => {
   const f = fixture({ selection })
   await f.ready()
-  assert.equal(f.elements['installed-version'].title, '兜走 v0.1.10')
+  assert.equal(f.elements['installed-version'].title, '兜走 v0.1.11')
   assert.equal(f.elements['select-media'].disabled, false)
   assert.equal(f.elements['import-media'].hidden, false)
   assert.equal(f.elements['import-media'].textContent, '下载到本机')
@@ -181,6 +182,27 @@ test('a confirmed background download retains the clip range and filename in one
   assert.match(f.elements['selection-detail'].textContent, /片段 00:20–00:30/)
   assert.match(f.elements['selection-detail'].textContent, /clip.mp4/)
   assert.equal(f.elements['media-feedback'].hidden, true)
+})
+
+test('the audio card shows the same file-relative times and verified scopes as Forge', async () => {
+  const cases = [
+    ['preview', 60, '试听片段 00:00–01:00'],
+    ['full', 189, '全曲 00:00–03:09'],
+    [undefined, 31, '00:00–00:31 · 已保存到本机'],
+  ]
+  for (const [audioScope, duration, expected] of cases) {
+    const f = fixture({
+      mediaActivity: {
+        id: 'sent',
+        status: 'sent',
+        mediaKind: 'audio',
+        audioScope,
+        duration,
+      },
+    })
+    await f.ready()
+    assert.equal(f.elements['selection-detail'].textContent, expected)
+  }
 })
 
 test('background activity shows download failure', async () => {
@@ -254,6 +276,61 @@ test('a Chinese saved filename is never treated as interface copy', async () => 
   await f.ready()
   assert.match(f.elements['selection-detail'].textContent, /我的歌曲\.m4a/)
   assert.doesNotMatch(f.elements['selection-detail'].textContent, /MISSING/)
+})
+
+test('preview loads after first render and ignores a stale response from another document', async () => {
+  const selection = {
+    tabId: 123,
+    url: 'blob:https://example.test/video',
+    frameId: 0,
+    documentId: 'first',
+    mediaKind: 'video',
+  }
+  const f = fixture({ selection })
+  const replies = new Map()
+  f.setPreviewHandler(
+    (message) =>
+      new Promise((resolve) => replies.set(message.documentId, resolve))
+  )
+  await f.ready()
+  assert.equal(f.elements.panel.dataset.ready, 'true')
+  assert.equal(f.elements['selection-preview'].hidden, true)
+  assert.equal(f.elements.selection.textContent, '已选中 · 视频')
+  f.state.selection = { ...selection, documentId: 'second' }
+  f.change({ selection: { newValue: f.state.selection } })
+  await f.ready()
+  replies.get('first')({
+    ok: true,
+    selection: {
+      ...selection,
+      title: '旧视频',
+      previewDataUrl: 'data:image/png;base64,AAAA',
+    },
+  })
+  await f.ready()
+  assert.equal(f.elements['selection-title'].textContent, '')
+  assert.equal(f.elements['selection-preview'].hidden, true)
+  replies.get('second')({
+    ok: true,
+    selection: {
+      ...f.state.selection,
+      title: '新视频',
+      previewDataUrl: 'data:image/png;base64,BBBB',
+    },
+  })
+  await f.ready()
+  assert.equal(f.elements['selection-title'].textContent, '新视频')
+  assert.equal(
+    f.elements['selection-preview'].src,
+    'data:image/png;base64,BBBB'
+  )
+  f.change({ lastStatus: {} })
+  await f.ready()
+  assert.equal(
+    f.calls.filter((event) => event === 'GET_SELECTION_PREVIEW').length,
+    2
+  )
+  assert.equal(f.elements['selection-title'].textContent, '新视频')
 })
 
 test('update badge and options link remain available', async () => {

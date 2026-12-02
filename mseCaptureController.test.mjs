@@ -260,6 +260,24 @@ test('startup recovery removes an expired interrupted preparation', async () => 
   assert.equal(scripts.length, 0)
 })
 
+test('recovery retires previous capture registrations without touching the media entry', async () => {
+  const f = await fixture({ auto: true })
+  f.scripts.push(
+    { id: 'legacy-auto-main', js: ['mseAutoMarker.js', 'mseCaptureMain.js'] },
+    { id: 'legacy-auto-bridge', js: ['mseCaptureBridge.js'] },
+    { id: 'media-saver-hover-video', js: ['hoverVideo.js'] }
+  )
+  await f.api.recover()
+  assert.deepEqual(
+    f.scripts.map((script) => script.id).sort(),
+    [
+      'media-saver-hover-video',
+      'media-saver-mse-auto-bridge',
+      'media-saver-mse-auto-main',
+    ]
+  )
+})
+
 test('stop clears only an MSE selection tied to the stopped capture and its badge', async () => {
   const { api, state, calls } = await fixture()
   await api.prepare(7)

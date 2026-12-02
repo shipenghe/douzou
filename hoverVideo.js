@@ -155,9 +155,14 @@
     if (!origin) return null
     const video = fallback?.coveredVideo?.(path, x, y, visibleAt)
     if (video) return video
-    const player = fallback?.audioPlayer?.(origin)
+    const player = globalThis.__mediaSaverMediaFallback?.audioPlayer?.(origin)
     if (player && visibleAt(player.anchor, x, y, true)) return player
-    const covered = fallback?.coveredImage?.(origin, x, y, visibleAt)
+    const covered = globalThis.__mediaSaverMediaFallback?.coveredImage?.(
+      origin,
+      x,
+      y,
+      visibleAt
+    )
     if (covered) return covered
     const painted = fallback?.paintedImage?.(origin, x, y, visibleAt)
     if (painted) return painted
@@ -172,8 +177,7 @@
         layer = layer.parentElement
       ) {
         if (layer.contains(media)) continue
-        if (!fallback || fallback.opaqueBackdrop(getComputedStyle(layer)))
-          return true
+        if (fallback.opaqueBackdrop(getComputedStyle(layer))) return true
       }
       return false
     }
@@ -318,7 +322,7 @@
       return painted?.anchor === paintedImageAnchor ? paintedImageAnchor : null
     }
     if (!mediaControl) return media
-    const player = fallback.audioPlayer(mediaControl)
+    const player = globalThis.__mediaSaverMediaFallback.audioPlayer(mediaControl)
     return player?.element === media ? player.anchor : null
   }
   function updatePosition() {

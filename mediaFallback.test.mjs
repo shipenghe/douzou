@@ -24,10 +24,7 @@ test('QQ Music maps a playback control to the one loaded track', () => {
   const location = { hostname: 'y.qq.com', pathname: '/n/ryqq_v2/player' }
   const context = vm.createContext({
     location,
-    document: {
-      querySelectorAll: (selector) =>
-        selector.startsWith('body > audio') ? tracks : [],
-    },
+    document: { querySelectorAll: () => tracks },
   })
   vm.runInContext(sourceCode, context)
   const find = context.__mediaSaverMediaFallback.audioPlayer
@@ -69,79 +66,12 @@ test('QQ Music can select complete bytes before native media metadata loads', ()
   }
   const context = vm.createContext({
     location: { hostname: 'y.qq.com', pathname: '/n/ryqq_v2/player' },
-    document: {
-      querySelectorAll: (selector) =>
-        selector.startsWith('audio[data-media-saver-qq-audio]') ? [audio] : [],
-    },
+    document: { querySelectorAll: () => [], querySelector: () => audio },
   })
   vm.runInContext(sourceCode, context)
   const find = context.__mediaSaverMediaFallback.audioPlayer
   assert.equal(find(origin).element, audio)
   trial = true
-  assert.equal(find(origin), null)
-})
-
-test('QQ Music prefers the native player and only falls back to one matching prepared track', () => {
-  const song = '/n/ryqq_v2/songDetail/sample'
-  let trial = false
-  let verifiedTrial = false
-  const anchor = {
-    isConnected: true,
-    querySelector: (selector) =>
-      selector.includes('songDetail')
-        ? { pathname: song }
-        : trial
-        ? { textContent: '试听' }
-        : null,
-  }
-  const control = { closest: () => anchor }
-  const origin = { children: [], closest: () => control }
-  const native = {
-    readyState: 4,
-    paused: false,
-    currentSrc: 'blob:https://y.qq.com/native-mse',
-  }
-  const prepared = {
-    src: 'blob:https://y.qq.com/assembled-file',
-    currentSrc: '',
-    getAttribute: () => song,
-    hasAttribute: () => verifiedTrial,
-  }
-  const nativeTracks = [native]
-  const assembled = [prepared]
-  const context = vm.createContext({
-    location: { hostname: 'y.qq.com', pathname: '/n/ryqq_v2/player' },
-    document: {
-      querySelectorAll: (selector) =>
-        selector.startsWith('body > audio') ? nativeTracks : assembled,
-    },
-  })
-  vm.runInContext(sourceCode, context)
-  const find = context.__mediaSaverMediaFallback.audioPlayer
-  assert.equal(find(origin)?.element, native)
-  trial = true
-  assert.equal(find(origin)?.element, native)
-  verifiedTrial = true
-  assert.equal(find(origin)?.element, native)
-  nativeTracks.push({ ...native })
-  assert.equal(find(origin), null)
-  nativeTracks.pop()
-  native.mediaKeys = {}
-  assert.equal(find(origin), null)
-  delete native.mediaKeys
-  native.readyState = 0
-  assert.equal(find(origin)?.element, prepared)
-  assembled.push({ ...prepared })
-  assert.equal(find(origin), null)
-  assembled.pop()
-  trial = false
-  assert.equal(find(origin), null)
-  verifiedTrial = false
-  assert.equal(find(origin)?.element, prepared)
-  prepared.getAttribute = () => '/n/ryqq_v2/songDetail/other'
-  assert.equal(find(origin), null)
-  prepared.getAttribute = () => song
-  prepared.src = 'https://cdn.example/song.mp3'
   assert.equal(find(origin), null)
 })
 

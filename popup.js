@@ -379,6 +379,8 @@ function renderMediaCard() {
             : ''
         )
       : ''
+  const filename =
+    status === 'sent' && typeof item.filename === 'string' ? item.filename : ''
   const detail = t(
     [
       status === 'selected' &&
@@ -407,19 +409,17 @@ function renderMediaCard() {
             .filter(Boolean)
             .join(' ')
         : '',
-      status === 'sent' && !item.filename ? '已保存到本机' : '',
+      status === 'sent' &&
+      !filename &&
+      !audioLabel &&
+      (item.mediaKind !== 'video' || !range)
+        ? '已保存到本机'
+        : '',
     ]
       .filter(Boolean)
       .join(' · ')
   )
-  selectionDetailNode.textContent = [
-    detail,
-    status === 'sent' && typeof item.filename === 'string'
-      ? item.filename
-      : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  selectionDetailNode.textContent = [detail, filename].filter(Boolean).join(' · ')
   selectionDetailNode.title = selectionDetailNode.textContent
   selectionDetailNode.hidden = !selectionDetailNode.textContent
   if (activity?.status === 'failed' && activity.message && !feedback.text)
@@ -463,9 +463,7 @@ function render() {
   )
   renderMediaCard()
   loadSelectionPreview(selection)
-  importButton.textContent = t(
-    busyScope === 'media' ? '准备中…' : '下载到本机'
-  )
+  importButton.textContent = t(busyScope === 'media' ? '准备中…' : '下载到本机')
   importButton.hidden = !selection
   importButton.disabled = disabled || !selection
   authorizeVideoButton.hidden =

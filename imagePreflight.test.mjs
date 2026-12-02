@@ -45,16 +45,10 @@ function avif(width, height, compatibleBrands = '') {
   ])
 }
 
-test('preserves static image bytes and supplies their actual MIME type for local filenames', async () => {
-  for (const [bytes, mime] of [
-    [Buffer.from([0xff, 0xd8, 0xff, 0]), 'image/jpeg'],
-    [Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), 'image/png'],
-    [webp('VP8 ', Buffer.from([1, 2])), 'image/webp'],
-  ]) {
-    const blob = await validate(bytes, 'image/avif')
-    assert.equal(blob.type, mime)
-    assert.deepEqual(Buffer.from(await blob.arrayBuffer()), bytes)
-  }
+test('accepts JPEG, PNG and static WebP based on bytes, not MIME', async () => {
+  await validate(Buffer.from([0xff, 0xd8, 0xff, 0]), 'image/avif')
+  await validate(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), 'image/avif')
+  await validate(webp('VP8 ', Buffer.from([1, 2])), 'image/avif')
 })
 
 test('rejects AVIF and GIF even when the MIME header claims JPEG', async () => {

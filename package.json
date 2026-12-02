@@ -1,6 +1,6 @@
 {
   "name": "douzou",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "private": true,
   "description": "DouZou — save selected web images, audio, and video locally.",
   "type": "module",
@@ -9,6 +9,7 @@
     "build:remux": "node buildMseRemux.mjs",
     "build": "npm run build:i18n && npm run build:remux",
     "test": "node --test *.test.mjs",
+    "check:forge": "node scripts/check-forge-parity.mjs",
     "package": "npm run build && node scripts/package.mjs"
   },
   "engines": {

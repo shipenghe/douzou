@@ -55,6 +55,7 @@ for (const file of [
   manifest.options_ui.page,
   'download.html',
   'download.js',
+  'localDelivery.js',
 ]) {
   if (!files[`DouZou/${file}`])
     throw new Error(`Missing runtime file: ${file}`)

@@ -1,5 +1,5 @@
-// Accept the same static image formats as Forge Anywhere. The background
-// worker can also convert a verified static AVIF fetched from its source.
+// Check the accepted static image formats. The background worker can
+// also convert a verified static AVIF when it has to fetch the original file.
 ;(() => {
   if (globalThis.__mediaSaverImagePreflight) return
   const MAX_AVIF_BYTES = 16 * 1024 * 1024
@@ -184,8 +184,7 @@
       const bytes = new Uint8Array(await blob.arrayBuffer())
       if (isAnimatedWebP(bytes)) throw new Error('不支持动态 WebP')
     }
-    const mime = `image/${format}`
-    return blob.type === mime ? blob : blob.slice(0, blob.size, mime)
+    return blob
   }
 
   globalThis.__mediaSaverImagePreflight = {

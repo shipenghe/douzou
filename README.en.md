@@ -1,10 +1,10 @@
-# DouZou · v0.1.10
+# DouZou · v0.1.11
 
 DouZou (兜走) is an independent Chrome / Edge extension that saves selected webpage images, video, and audio to the browser computer's configured download location. It requires no account or receiver page. The extension is currently available for local installation and is not listed in a browser store.
 
 ## Install
 
-1. Open the [latest GitHub release](https://github.com/shipenghe/douzou/releases/latest) and download `DouZou-v0.1.10.zip` from Assets.
+1. Open the [latest GitHub release](https://github.com/shipenghe/douzou/releases/latest) and download `DouZou-v0.1.11.zip` from Assets.
 2. Extract the ZIP and keep the enclosed `DouZou` folder.
 3. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, enable Developer mode, choose **Load unpacked**, and select that folder.
 
@@ -46,8 +46,8 @@ npm test
 npm run package
 ```
 
-`npm run package` builds the extension and creates `dist/DouZou-v0.1.10.zip`. To debug from source, run `npm run build` to generate language catalogs and the video remux bundle, then load the project root. The committed fixture in `fixtures/` makes FFmpeg optional for regular tests. The ZIP contains only runtime files, instructions, and third-party licenses.
+`npm run package` builds the extension and creates `dist/DouZou-v0.1.11.zip`. To debug from source, run `npm run build` to generate language catalogs and the video remux bundle, then load the project root. The committed fixture in `fixtures/` makes FFmpeg optional for regular tests. The ZIP contains only runtime files, instructions, and third-party licenses.
 
-Attach the matching ZIP to the [DouZou GitHub release](https://github.com/shipenghe/douzou/releases), for example `DouZou-v0.1.10.zip` for `v0.1.10`.
+Attach the matching ZIP to the [DouZou GitHub release](https://github.com/shipenghe/douzou/releases), for example `DouZou-v0.1.11.zip` for `v0.1.11`.
 
 中文说明：[README.md](README.md).
