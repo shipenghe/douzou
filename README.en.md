@@ -1,44 +1,47 @@
 # DouZou · v0.1.11
 
-DouZou (兜走) is an independent Chrome / Edge extension that saves selected webpage images, video, and audio to the browser computer's configured download location. It requires no account or receiver page. The extension is currently available for local installation and is not listed in a browser store.
+[简体中文](README.md)
+
+Save images, video, and audio from webpages to your computer. DouZou works with desktop Chrome and Edge and requires no sign-in.
+
+**[Download the latest release](https://github.com/shipenghe/douzou/releases/latest)**
 
 ## Install
 
-1. Open the [latest GitHub release](https://github.com/shipenghe/douzou/releases/latest) and download `DouZou-v0.1.11.zip` from Assets.
-2. Extract the ZIP and keep the enclosed `DouZou` folder.
-3. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, enable Developer mode, choose **Load unpacked**, and select that folder.
+1. Open the release page above and download the `DouZou-v*.zip` installer under **Assets**. GitHub lists the repository snapshot separately as **Source code (zip)**.
+2. Extract the ZIP and keep the enclosed `DouZou` folder in a permanent location. You should see `manifest.json` directly inside it.
+3. Enter `chrome://extensions` in Chrome or `edge://extensions` in Edge. Turn on **Developer mode**, click **Load unpacked**, and select the extracted `DouZou` folder.
+4. Open the extensions menu in the browser toolbar and pin **DouZou** for quick access to the popup.
 
 ## Save media
 
-1. Right-click a webpage image, video, or audio player and choose **Save to computer**. If the website has its own context menu, click the DouZou icon shown near the media after right-clicking.
-2. Or open the extension popup, choose **Pick media**, and click the media on the page. One activity card shows the selected item, download progress, completion, or failure.
-3. If the media source needs additional site access, grant it from the popup and retry. The media may be served by a CDN on a different domain.
-4. Find the completed file in the browser's download history or configured download location. Filenames have an extension matching the detected format. Success appears only when the browser reports that the download finished.
+1. On a webpage, right-click an image, video, or audio player and choose **Save to computer**. If the site intercepts the browser menu, click the DouZou icon that appears near the media.
+2. You can also open DouZou from the toolbar, choose **Choose media**, click the item on the page, then return to the popup and choose **Download to computer**. If prompted for access to the media source, grant it and retry.
+3. When the popup shows **Downloaded**, find the file in the browser’s download history or configured download folder.
 
-DouZou exports the displayed image as PNG when the page permits it. Direct file access supports JPEG, PNG, and static WebP. It converts a complete, validated static AVIF from an HTTP(S) source to PNG. Original GIF, animated WebP, and animated AVIF files are outside the supported formats. Audio is labeled as a full track or preview when that can be determined; video is labeled as a full file or clip. Listing previews may be lower resolution than the media page.
+For **audio**, start playback before selecting it. In the QQ Music web player, right-click the track information or progress bar, or use **Choose media** and select the playback bar. Trial pages may only provide a preview.
 
-For custom players such as QQ Music, start playback and right-click the track information or progress bar, or use **Pick media** and click the playback bar. MP3, WAV, M4A, AAC, OGG, and FLAC are supported. QQ Music prefers a usable native source and can fall back to loaded, complete audio that matches the current track and trial status. Trial pages may only provide the loaded preview.
+For **video**, select the player on its playback page. DouZou tries to save the full file and can fall back to a prepared clip on supported segmented players. **Auto-prepare video** is on by default. After installing DouZou or enabling this setting, refresh any open playback page and let the video play for a while before saving.
 
-## Settings and updates
+## Update
 
-Choose **Follow browser**, **简体中文**, or **English** in Settings. The language applies to the popup, page entry, and context menu. **Prepare video automatically** is on by default; turning it off still allows manual selection. Previously opened pages may need a refresh after changing this setting.
+Open Settings and click **Update** next to the version, or download the ZIP from the [latest GitHub release](https://github.com/shipenghe/douzou/releases/latest). Extract it, copy the files inside the new `DouZou` folder over those in your existing extension folder, and click **Reload** on the browser’s extensions page. Keeping the same folder path preserves the extension ID and settings.
 
-Opening the popup or Settings checks GitHub for the latest stable release. When an update is available, the popup's Settings button shows a red dot and Settings shows an update link. The link opens the release notes and downloads the ZIP.
+If you cannot find the folder, choose **View extension details and installation folder** in Settings. Settings also lets you follow the browser language or choose Simplified Chinese or English.
 
-Extract the new ZIP and copy the files into the existing extension folder at the same path. Click **Reload** on the browser's extensions page. If you installed a local test build, update manually once to enable GitHub checks from Settings.
+## Supported media and troubleshooting
 
-To find the existing folder, choose **View extension details and installation folder** in Settings. Select the folder path shown on the browser’s extension details page to reveal it in your file manager.
+- **Images** usually save as a PNG of the displayed frame. When DouZou fetches the original file, it supports JPEG, PNG, and static WebP, and can convert eligible static AVIF to PNG. Original GIF, animated WebP, and animated AVIF files are outside the supported formats.
+- **Audio** support includes MP3, WAV, M4A, AAC, OGG, and FLAC. The webpage or player must make the audio available to the browser.
+- **If there is no right-click entry**, open the popup and use **Choose media**. If you select a listing thumbnail, open the playback page. CSS backgrounds, canvas drawings, and inaccessible cross-origin players cannot be selected directly.
+- **If a download fails**, check that the browser grants access to the media source. It may be served by a different CDN domain. Each item has a 200 MiB acquisition limit. Protected media and some segmented formats are unsupported.
+- **Site access** lets DouZou detect media and prepare video locally. It downloads the file when you choose to save it. You can restrict site access on the browser’s extensions page.
 
-## Limits
-
-- The extension identifies `img`, `video`, and `audio` elements. It can also select images under some gallery overlays, nested players, and hidden audio. CSS background images, canvas drawings, and inaccessible cross-origin iframe players are outside the selection scope.
-- It tries to save a complete video file first, including fragmented MP4 files whose duration can be verified. For supported non-encrypted fMP4 playback, it can export a continuous clip from the prepared interval shared by the audio and video. Some WebM streams, encrypted media, and protected sources remain unsupported.
-- Media acquisition is limited to 200 MiB per item. Automatic segmented capture is limited to 64 MiB per page and four player pages at once. Large files, navigation, or browser task interruption may fail.
-- The extension declares HTTP(S) page access to prepare video before playback. It downloads a selected item only after you choose to save it. You can restrict site access in browser extension settings.
+To send media to a Forge or Tusi canvas, use [Forge Anywhere](https://github.com/shipenghe/forge-anywhere).
 
 ## Develop
 
-Node.js 20 or newer is required. Run in this directory:
+Node.js 20 or newer is required.
 
 ```sh
 npm ci
@@ -46,8 +49,4 @@ npm test
 npm run package
 ```
 
-`npm run package` builds the extension and creates `dist/DouZou-v0.1.11.zip`. To debug from source, run `npm run build` to generate language catalogs and the video remux bundle, then load the project root. The committed fixture in `fixtures/` makes FFmpeg optional for regular tests. The ZIP contains only runtime files, instructions, and third-party licenses.
-
-Attach the matching ZIP to the [DouZou GitHub release](https://github.com/shipenghe/douzou/releases), for example `DouZou-v0.1.11.zip` for `v0.1.11`.
-
-中文说明：[README.md](README.md).
+`npm run package` creates `dist/DouZou-v0.1.11.zip`. To work from source, run `npm run build` and load the repository root. The committed fixture lets you run regular tests without FFmpeg.
