@@ -1,10 +1,10 @@
-# DouZou · v0.1.9
+# DouZou · v0.1.10
 
 DouZou (兜走) is an independent Chrome / Edge extension that saves selected webpage images, video, and audio to the browser computer's configured download location. It requires no account or receiver page. The extension is currently available for local installation and is not listed in a browser store.
 
 ## Install
 
-1. Open the [latest GitHub release](https://github.com/shipenghe/douzou/releases/latest) and download `DouZou-v0.1.9.zip` from Assets.
+1. Open the [latest GitHub release](https://github.com/shipenghe/douzou/releases/latest) and download `DouZou-v0.1.10.zip` from Assets.
 2. Extract the ZIP and keep the enclosed `DouZou` folder.
 3. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge, enable Developer mode, choose **Load unpacked**, and select that folder.
 
@@ -15,9 +15,9 @@ DouZou (兜走) is an independent Chrome / Edge extension that saves selected we
 3. If the media source needs additional site access, grant it from the popup and retry. The media may be served by a CDN on a different domain.
 4. Find the completed file in the browser's download history or configured download location. Filenames have an extension matching the detected format. Success appears only when the browser reports that the download finished.
 
-An image may be exported from the currently displayed webpage frame as PNG, so its original format, animation, and metadata may not survive. Audio is labeled as a full track or preview when that can be determined; video is labeled as a full file or clip. Listing previews may be lower resolution than the media page.
+DouZou exports the displayed image as PNG when the page permits it. Direct file access supports JPEG, PNG, and static WebP. It converts a complete, validated static AVIF from an HTTP(S) source to PNG. Original GIF, animated WebP, and animated AVIF files are outside the supported formats. Audio is labeled as a full track or preview when that can be determined; video is labeled as a full file or clip. Listing previews may be lower resolution than the media page.
 
-For custom players such as QQ Music, start playback and right-click the track information or progress bar, or use **Pick media** and click the playback bar. MP3, WAV, M4A, AAC, OGG, and FLAC are supported. QQ Music can use already loaded, complete audio that matches the currently selected track and trial status. Trial pages may only provide the loaded preview.
+For custom players such as QQ Music, start playback and right-click the track information or progress bar, or use **Pick media** and click the playback bar. MP3, WAV, M4A, AAC, OGG, and FLAC are supported. QQ Music prefers a usable native source and can fall back to loaded, complete audio that matches the current track and trial status. Trial pages may only provide the loaded preview.
 
 ## Settings and updates
 
@@ -46,8 +46,8 @@ npm test
 npm run package
 ```
 
-`npm run package` builds the extension and creates `dist/DouZou-v0.1.9.zip`. To debug from source, run `npm run build` to generate language catalogs and the video remux bundle, then load the project root. The committed fixture in `fixtures/` makes FFmpeg optional for regular tests. The ZIP contains only runtime files, instructions, and third-party licenses.
+`npm run package` builds the extension and creates `dist/DouZou-v0.1.10.zip`. To debug from source, run `npm run build` to generate language catalogs and the video remux bundle, then load the project root. The committed fixture in `fixtures/` makes FFmpeg optional for regular tests. The ZIP contains only runtime files, instructions, and third-party licenses.
 
-Attach the matching ZIP to the [DouZou GitHub release](https://github.com/shipenghe/douzou/releases), for example `DouZou-v0.1.9.zip` for `v0.1.9`.
+Attach the matching ZIP to the [DouZou GitHub release](https://github.com/shipenghe/douzou/releases), for example `DouZou-v0.1.10.zip` for `v0.1.10`.
 
 中文说明：[README.md](README.md).

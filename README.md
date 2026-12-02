@@ -1,10 +1,10 @@
-# 兜走 DouZou · v0.1.9
+# 兜走 DouZou · v0.1.10
 
 兜走 DouZou 是独立的 Chrome / Edge 扩展，可将网页中选中的图片、视频和音频保存到浏览器所在电脑的下载目录。无需账号或接收页面。扩展目前通过本地加载安装，尚未上架应用商店。
 
 ## 安装
 
-1. 打开 [GitHub 最新发布](https://github.com/shipenghe/douzou/releases/latest)，从 Assets 下载 `DouZou-v0.1.9.zip`。
+1. 打开 [GitHub 最新发布](https://github.com/shipenghe/douzou/releases/latest)，从 Assets 下载 `DouZou-v0.1.10.zip`。
 2. 解压并保留其中的 `DouZou` 文件夹。
 3. 在 Chrome 的 `chrome://extensions` 或 Edge 的 `edge://extensions` 开启开发者模式，选择“加载已解压的扩展程序”，再选择上一步的文件夹。
 
@@ -15,9 +15,9 @@
 3. 来源需要额外的网站权限时，在面板按提示授权并重试。素材地址可能位于与网页不同的 CDN 域名。
 4. 下载完成后在浏览器下载记录或浏览器设置的下载目录查看文件。文件带有与实际格式相符的扩展名；只有浏览器报告下载完成，扩展才显示成功。
 
-图片可能取自网页当前显示的画面并转成 PNG，因此原格式、动画和元数据不一定保留。音频卡片会尽可能标明全曲或试听；视频会标明全片或片段。列表页预览可能比详情页分辨率低，建议在播放页选择需要的媒体。
+图片优先保存页面可读取的当前画面为 PNG。直接读取图片文件时支持 JPEG、PNG 和静态 WebP。可完整获取并通过校验的 HTTP(S) 静态 AVIF 会转成 PNG。GIF、动态 WebP 和动画 AVIF 原文件不在支持范围内。音频卡片会尽可能标明全曲或试听；视频会标明全片或片段。列表页预览可能比详情页分辨率低，建议在播放页选择需要的媒体。
 
-QQ 音乐等使用自定义播放栏的网站，先播放歌曲，再右键歌曲信息或进度条；也可以用面板的“选取素材”点击播放栏。支持 MP3、WAV、M4A、AAC、OGG 和 FLAC。QQ 音乐可使用已经加载、且与当前曲目和试听状态相符的完整音频数据；试听页可能只能保存已加载的试听内容。
+QQ 音乐等使用自定义播放栏的网站，先播放歌曲，再右键歌曲信息或进度条；也可以用面板的“选取素材”点击播放栏。支持 MP3、WAV、M4A、AAC、OGG 和 FLAC。QQ 音乐优先使用可用的原生音源，也可回退到已经加载、且与当前曲目和试听状态相符的完整音频数据；试听页可能只能保存已加载的试听内容。
 
 ## 设置与更新
 
@@ -46,8 +46,8 @@ npm test
 npm run package
 ```
 
-`npm run package` 会先构建，再生成 `dist/DouZou-v0.1.9.zip`。要直接调试源码，运行 `npm run build` 生成语言资源和视频组装 bundle，随后加载工程根目录。测试使用 `fixtures/` 中的样本，普通测试无需 FFmpeg。安装包只包含运行文件、说明和第三方许可证。
+`npm run package` 会先构建，再生成 `dist/DouZou-v0.1.10.zip`。要直接调试源码，运行 `npm run build` 生成语言资源和视频组装 bundle，随后加载工程根目录。测试使用 `fixtures/` 中的样本，普通测试无需 FFmpeg。安装包只包含运行文件、说明和第三方许可证。
 
-发布时，将同一版本的 ZIP 附到 [兜走的 GitHub Release](https://github.com/shipenghe/douzou/releases)，例如为 `v0.1.9` 上传 `DouZou-v0.1.9.zip`。
+发布时，将同一版本的 ZIP 附到 [兜走的 GitHub Release](https://github.com/shipenghe/douzou/releases)，例如为 `v0.1.10` 上传 `DouZou-v0.1.10.zip`。
 
 English instructions: [README.en.md](README.en.md).

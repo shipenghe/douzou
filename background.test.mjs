@@ -21,6 +21,13 @@ const PNG = Buffer.from(
   'base64'
 )
 
+function box(type, payload = '') {
+  const header = Buffer.alloc(8)
+  header.writeUInt32BE(8 + payload.length)
+  header.write(type, 4, 'ascii')
+  return Buffer.concat([header, Buffer.from(payload)])
+}
+
 function fixture({
   bytes = PNG,
   mime = 'image/png',
@@ -28,6 +35,8 @@ function fixture({
   sourceBlob = false,
   storageFailure = false,
   sourceDuration,
+  audioTrackDuration,
+  audioScope,
   matchesFragmentedVideoDuration,
 } = {}) {
   const storage = {}
@@ -177,7 +186,13 @@ function fixture({
       },
       async sendMessage(_tabId, message) {
         if (message.kind === 'READ_MEDIA_PREVIEW')
-          return { ok: true, title: '页面标题', duration: sourceDuration }
+          return {
+            ok: true,
+            title: '页面标题',
+            duration: sourceDuration,
+            audioTrackDuration,
+            audioScope,
+          }
         if (message.kind === 'READ_DISPLAYED_IMAGE')
           return { ok: false, code: 'DISPLAYED_IMAGE_UNAVAILABLE' }
         if (message.kind === 'READ_CACHED_AUDIO')
@@ -327,14 +342,31 @@ test('retains audio format and duration for a local music file', async () => {
   assert.equal(f.storage.mediaActivity.duration, 42)
 })
 
-test('uses the selected player duration to approve full fragmented MP4 downloads, including alternate sources', async () => {
-  function box(type, payload = '') {
-    const header = Buffer.alloc(8)
-    header.writeUInt32BE(8 + payload.length)
-    header.write(type, 4, 'ascii')
-    return Buffer.concat([header, Buffer.from(payload)])
+test('uses verified track duration for the full-track label without relabeling previews', async () => {
+  for (const [audioScope, audioTrackDuration, expected] of [
+    [undefined, 42, 'full'],
+    [undefined, 80, undefined],
+    ['preview', 42, 'preview'],
+  ]) {
+    const f = fixture({
+      bytes: Buffer.from('synthetic mp3 content'),
+      mime: 'audio/mpeg',
+      audioScope,
+      audioTrackDuration,
+    })
+    f.storage.selection = selection('audio', 'https://example.com/song.mp3')
+    assert.equal((await f.send({ kind: 'IMPORT' })).ok, true)
+    assert.equal(f.storage.mediaActivity.audioScope, expected)
   }
-  const bytes = Buffer.concat([box('ftyp', 'isom'), box('moov'), box('moof'), box('mdat', 'data')])
+})
+
+test('uses player duration for a fragmented MP4 only when checking the selected URL', async () => {
+  const bytes = Buffer.concat([
+    box('ftyp', 'isom'),
+    box('moov'),
+    box('moof'),
+    box('mdat', 'data'),
+  ])
   const direct = 'https://example.com/video.mp4'
   const empty = 'https://example.com/unavailable.mp4'
   const responseFor = (url) =>
@@ -343,7 +375,7 @@ test('uses the selected player duration to approve full fragmented MP4 downloads
       : new Response(bytes, { headers: { 'content-type': 'video/mp4' } })
   for (const entry of [
     { url: direct, sourceDuration: 15, expected: true },
-    { url: empty, sourceDuration: 15, expected: true },
+    { url: empty, sourceDuration: 15, expected: false },
     { url: direct, sourceDuration: 30, expected: false },
     { url: direct, sourceDuration: undefined, expected: false },
   ]) {
@@ -362,7 +394,9 @@ test('uses the selected player duration to approve full fragmented MP4 downloads
       videoCandidates: entry.url === empty ? [direct] : [],
     }
     const result = await f.send({ kind: 'IMPORT' })
-    assert.deepEqual(calls, [entry.sourceDuration])
+    assert.deepEqual(calls, [
+      entry.url === empty ? undefined : entry.sourceDuration,
+    ])
     assert.equal(result.ok, entry.expected)
     assert.equal(f.downloads.length, Number(entry.expected))
     if (entry.expected) {
@@ -370,6 +404,55 @@ test('uses the selected player duration to approve full fragmented MP4 downloads
       assert.deepEqual(Buffer.from(await f.downloads[0].blob.arrayBuffer()), bytes)
     }
   }
+})
+
+test('converts a fetched static AVIF to PNG and saves the converted bytes', async () => {
+  const extent = Buffer.alloc(12)
+  extent.writeUInt32BE(1, 4)
+  extent.writeUInt32BE(1, 8)
+  const bytes = Buffer.concat([
+    box('ftyp', Buffer.from('avif\0\0\0\0avifmif1')),
+    box(
+      'meta',
+      Buffer.concat([
+        Buffer.alloc(4),
+        box('iprp', box('ipco', box('ispe', extent))),
+      ])
+    ),
+    box('mdat', Buffer.alloc(10)),
+  ])
+  const f = fixture({ bytes, mime: 'application/octet-stream' })
+  let closed = false
+  const bitmap = { width: 1, height: 1, close: () => (closed = true) }
+  f.context.createImageBitmap = async (blob) => {
+    assert.equal(blob.type, 'image/avif')
+    return bitmap
+  }
+  f.context.OffscreenCanvas = class {
+    getContext() {
+      return { drawImage: (image) => assert.equal(image, bitmap) }
+    }
+    async convertToBlob(options) {
+      assert.equal(options.type, 'image/png')
+      return new Blob([PNG], { type: 'image/png' })
+    }
+  }
+  f.storage.selection = selection('image', 'https://example.com/photo.avif')
+  assert.equal((await f.send({ kind: 'IMPORT' })).ok, true)
+  assert.match(f.downloads[0].filename, /\.png$/)
+  assert.deepEqual(Buffer.from(await f.downloads[0].blob.arrayBuffer()), PNG)
+  assert.equal(closed, true)
+})
+
+test('rejects a fetched GIF before starting a local download', async () => {
+  const bytes = Buffer.alloc(80)
+  bytes.write('GIF89a')
+  const f = fixture({ bytes, mime: 'image/jpeg' })
+  f.storage.selection = selection('image', 'https://example.com/image.jpg')
+  const result = await f.send({ kind: 'IMPORT' })
+  assert.equal(result.ok, false)
+  assert.equal(result.error, '不支持 GIF')
+  assert.equal(f.downloads.length, 0)
 })
 
 test('marks an interrupted browser download as failed and keeps the selection', async () => {
@@ -395,14 +478,13 @@ test('cancels a download if its completion state cannot be tracked', async () =>
   assert.equal(f.objectUrls.size, 0)
 })
 
-test('saves a page-owned blob through source chunks without a canvas', async () => {
-  const bytes = Buffer.from('GIF89a synthetic image')
-  const f = fixture({ bytes, mime: 'image/gif', sourceBlob: true })
+test('saves a page-owned PNG blob through source chunks without a canvas', async () => {
+  const f = fixture({ sourceBlob: true })
   f.storage.selection = selection('image', 'blob:https://example.com/opaque')
   const result = await f.send({ kind: 'IMPORT' })
   assert.equal(result.ok, true)
-  assert.match(f.downloads[0].filename, /\.gif$/)
-  assert.deepEqual(Buffer.from(await f.downloads[0].blob.arrayBuffer()), bytes)
+  assert.match(f.downloads[0].filename, /\.png$/)
+  assert.deepEqual(Buffer.from(await f.downloads[0].blob.arrayBuffer()), PNG)
 })
 
 test('sanitizes filenames and keeps them inside the download directory', () => {

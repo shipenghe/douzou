@@ -1069,14 +1069,6 @@
     "message": "视频片段格式不受支持或数据不完整",
     "description": "视频片段格式不受支持或数据不完整"
   },
-  "displayedFrame": {
-    "message": "当前画面",
-    "description": "当前画面"
-  },
-  "originalFile": {
-    "message": "原文件",
-    "description": "原文件"
-  },
   "extensionName": {
     "message": "兜走",
     "description": "插件名称"

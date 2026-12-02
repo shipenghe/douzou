@@ -430,10 +430,7 @@ async function beginLocalDownload(t) {
   })
   const current = await state()
   const details = {
-    ...(t.selection.mediaKind === 'image'
-      ? { imageScope: t.imageScope || 'original' }
-      : {}),
-    ...(t.audio && Number.isFinite(t.audio.duration)
+    ...(t.audio && Number.isFinite(t.audio.duration) && t.audio.duration > 0
       ? { duration: t.audio.duration }
       : t.metadata?.sourceDuration
       ? { duration: t.metadata.sourceDuration }
@@ -496,8 +493,6 @@ const MIME_EXTENSIONS = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/avif': 'avif',
   'video/mp4': 'mp4',
   'video/webm': 'webm',
   'video/quicktime': 'mov',
@@ -507,13 +502,6 @@ const MIME_EXTENSIONS = {
   'audio/aac': 'aac',
   'audio/ogg': 'ogg',
   'audio/flac': 'flac',
-}
-const IMAGE_MIMES = {
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  avif: 'image/avif',
 }
 function inferMime(blobType, url, mediaKind) {
   if (mediaKind === 'audio') return 'audio/x-unknown'
@@ -604,27 +592,49 @@ async function finishDelivery(t) {
   t.filename = fileName(t.mime, t.selection)
   return beginLocalDownload(t)
 }
-async function normalizedImage(blob) {
-  const format = await globalThis.__mediaSaverImagePreflight.validate(blob)
-  const mime = IMAGE_MIMES[format]
-  if (!mime) throw new Error('不支持该图片格式')
-  return new Blob([blob], { type: mime })
-}
-async function boundedBlob(response, mediaKind) {
+async function boundedBlob(response, mediaKind, convertAvif = false) {
   const declared = Number(response.headers.get('content-length'))
   if (declared > MAX_TRANSFER_SIZE) throw new Error('媒体文件过大，无法保存')
   if (!response.body) throw new Error('无法读取媒体数据')
   const reader = response.body.getReader()
   const chunks = []
   let total = 0
+  let maxSize = MAX_TRANSFER_SIZE
+  const header = new Uint8Array(32)
+  let headerSize = 0
   try {
     for (;;) {
       const { value, done } = await reader.read()
       if (done) break
       total += value.byteLength
-      if (total > MAX_TRANSFER_SIZE) {
+      if (total > maxSize) {
         await reader.cancel()
         throw new Error('媒体文件过大，无法保存')
+      }
+      if (mediaKind === 'image' && headerSize < header.length) {
+        const part = value.subarray(0, header.length - headerSize)
+        header.set(part, headerSize)
+        headerSize += part.length
+        if (headerSize === header.length) {
+          const image = globalThis.__mediaSaverImagePreflight
+          const format = image.formatOf(header)
+          if (
+            format === 'avif' &&
+            convertAvif &&
+            response.status !== 206 &&
+            !response.headers.has('content-range') &&
+            image.avifConversionAvailable()
+          ) {
+            maxSize = image.MAX_AVIF_BYTES
+            if (declared > maxSize || total > maxSize) {
+              await reader.cancel().catch(() => {})
+              throw new Error('媒体文件过大，无法保存')
+            }
+          } else if (!['jpeg', 'png', 'webp'].includes(format)) {
+            await reader.cancel().catch(() => {})
+            await image.validate(new Blob([header]))
+          }
+        }
       }
       chunks.push(value)
     }
@@ -838,7 +848,7 @@ async function fetchSelectedMedia(url, selection) {
     await rules.updateSessionRules({ removeRuleIds }).catch(() => {})
   }
 }
-async function alternateVideo(selection, expectedDuration) {
+async function alternateVideo(selection) {
   let missingPermission = false
   for (const raw of normalizeVideoCandidates(
     selection.videoCandidates,
@@ -852,7 +862,7 @@ async function alternateVideo(selection, expectedDuration) {
     }
     try {
       const response = await fetchSelectedMedia(url, selection)
-      return await checkedVideoResponse(response, expectedDuration)
+      return await checkedVideoResponse(response)
     } catch {
       // Try the next source only before a transfer is started.
     }
@@ -1030,7 +1040,6 @@ async function tryPageMedia(selection, t) {
   if (selection.mediaKind === 'video' || !/^https?:/i.test(selection.url))
     return false
   const audio = selection.mediaKind === 'audio'
-  if (!audio) t.imageScope = 'displayed'
   let response
   try {
     response = await chrome.tabs.sendMessage(
@@ -1056,10 +1065,8 @@ async function tryPageMedia(selection, t) {
   if (
     response?.code ===
     (audio ? 'CACHED_AUDIO_UNAVAILABLE' : 'DISPLAYED_IMAGE_UNAVAILABLE')
-  ) {
-    t.imageScope = null
+  )
     return false
-  }
   throw new Error(response?.error || (audio ? '读取音频失败' : '读取图片失败'))
 }
 async function runImport(contextSelection, existingTransfer) {
@@ -1080,7 +1087,7 @@ async function runImport(contextSelection, existingTransfer) {
     await save({ mediaActivity, ...(!contextSelection ? { selection } : {}) })
     const { audioTrackDuration, ...metadata } = await sourceMetadata(selection)
     await updateActivity(selection.mediaId, metadata).catch(() => {})
-    t.metadata = metadata
+    t.metadata = { ...metadata, audioTrackDuration }
     t.selection = selection
     let clipHasAudio
     if (selection.mse) {
@@ -1126,7 +1133,7 @@ async function runImport(contextSelection, existingTransfer) {
         let blob
         let completeError
         try {
-          blob = await alternateVideo(selection, metadata.sourceDuration)
+          blob = await alternateVideo(selection)
         } catch (error) {
           completeError = error
         }
@@ -1176,6 +1183,8 @@ async function runImport(contextSelection, existingTransfer) {
         throw error
       }
       let blob
+      const convertAvif =
+        selection.mediaKind === 'image' && url.protocol !== 'data:'
       try {
         let response
         try {
@@ -1196,7 +1205,7 @@ async function runImport(contextSelection, existingTransfer) {
             (response.status === 206 || response.headers.get('content-range'))
           )
             throw new Error('获取到的音频不完整')
-          blob = await boundedBlob(response, selection.mediaKind)
+          blob = await boundedBlob(response, selection.mediaKind, convertAvif)
           const length = response.headers.get('content-length')
           if (
             audio &&
@@ -1212,9 +1221,12 @@ async function runImport(contextSelection, existingTransfer) {
           !selection.videoCandidates?.length
         )
           throw error
-        blob = await alternateVideo(selection, metadata.sourceDuration)
+        blob = await alternateVideo(selection)
       }
-      if (selection.mediaKind === 'image') blob = await normalizedImage(blob)
+      if (selection.mediaKind === 'image')
+        blob = await globalThis.__mediaSaverImagePreflight.validate(blob, {
+          convertAvif,
+        })
       await deliverBlob(t, blob)
     }
     if (!t.downloadPromise) throw new Error('浏览器未开始下载')

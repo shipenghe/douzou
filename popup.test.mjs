@@ -38,11 +38,13 @@ function fixture(
   let importError = null
   let stateHandler = null
   let previewHandler = async () => ({ ok: true, selection: null })
+  let playbackReader = async () => null
+  let storageListener
   let locale = 'zh_CN'
   let localeListener
   const chrome = {
     runtime: {
-      getManifest: () => ({ version: '0.1.9' }),
+      getManifest: () => ({ version: '0.1.10' }),
       async openOptionsPage() { calls.push('OPEN_OPTIONS') },
       async sendMessage(message) {
         calls.push(message.kind)
@@ -70,7 +72,7 @@ function fixture(
     },
     tabs: { async query() { return [tab] } },
     permissions: { async request(value) { requested.push(value); return permission } },
-    storage: { onChanged: { addListener() {} } },
+    storage: { onChanged: { addListener(listener) { storageListener = listener } } },
   }
   vm.runInNewContext(source, {
     chrome, URL, setTimeout, clearTimeout,
@@ -85,7 +87,7 @@ function fixture(
       },
       subscribe(listener) { localeListener = listener },
     },
-    MediaSaverVideoPlayback: { async read() { return null } },
+    MediaSaverVideoPlayback: { async read(id) { return playbackReader(id) } },
     document: { getElementById(id) { return elements[id] } },
     window: { close() { calls.push('CLOSE') } },
   })
@@ -95,6 +97,8 @@ function fixture(
     setPermission(value) { permission = value },
     setStateHandler(value) { stateHandler = value },
     setPreviewHandler(value) { previewHandler = value },
+    setPlaybackReader(value) { playbackReader = value },
+    changeActivity() { storageListener({ mediaActivity: {} }, 'session') },
     setLocale(value) {
       locale = value
       localeListener()
@@ -117,14 +121,14 @@ test('popup has no receiving-canvas controls', () => {
 test('download is available without a canvas target', async () => {
   const f = fixture({ selection })
   await f.ready()
-  assert.equal(f.elements['installed-version'].title, '兜走 v0.1.9')
+  assert.equal(f.elements['installed-version'].title, '兜走 v0.1.10')
   assert.equal(f.elements['select-media'].disabled, false)
   assert.equal(f.elements['import-media'].hidden, false)
   assert.equal(f.elements['import-media'].textContent, '下载到本机')
   await f.click('import-media')
   assert.ok(f.calls.includes('IMPORT'))
   assert.equal(f.elements['selection'].textContent, '下载完成 · 音频')
-  assert.equal(f.elements['media-feedback'].textContent, '已保存到本机')
+  assert.equal(f.elements['media-feedback'].hidden, true)
 })
 
 test('the version tooltip follows the saved locale and later locale changes', async () => {
@@ -166,7 +170,7 @@ test('source permission can be granted and retried in the same card', async () =
   assert.equal(f.elements['selection'].textContent, '下载完成 · 音频')
 })
 
-test('background activity shows confirmed download with clip timing', async () => {
+test('a confirmed background download retains the clip range and filename in one card', async () => {
   const f = fixture({
     mediaActivity: { id: 'clip', mediaKind: 'video', status: 'sent',
       filename: 'clip.mp4', isClip: true, sourceStart: 20, sourceEnd: 30,
@@ -176,7 +180,7 @@ test('background activity shows confirmed download with clip timing', async () =
   assert.equal(f.elements['selection'].textContent, '下载完成 · 视频片段')
   assert.match(f.elements['selection-detail'].textContent, /片段 00:20–00:30/)
   assert.match(f.elements['selection-detail'].textContent, /clip.mp4/)
-  assert.equal(f.elements['media-feedback'].textContent, '已保存到本机')
+  assert.equal(f.elements['media-feedback'].hidden, true)
 })
 
 test('background activity shows download failure', async () => {
@@ -190,18 +194,53 @@ test('background activity shows download failure', async () => {
   assert.equal(f.elements['media-status'].dataset.kind, 'error')
 })
 
-test('image card distinguishes a displayed frame from an original file', async () => {
-  for (const [imageScope, label] of [
-    ['displayed', '当前画面'],
-    ['original', '原文件'],
-  ]) {
+test('the media card plays only the latest saved video or audio', async () => {
+  for (const mediaKind of ['video', 'audio']) {
     const f = fixture({
-      mediaActivity: { id: imageScope, mediaKind: 'image', status: 'sent',
-        imageScope, filename: 'sample.png' },
+      mediaActivity: { id: 'delivered', mediaKind, status: 'sent' },
+      playableVideoId: 'delivered',
+    })
+    const player = f.elements[`${mediaKind}-preview`]
+    const button = f.elements['toggle-video-preview']
+    const events = []
+    player.play = async () => events.push('play')
+    player.pause = () => events.push('pause')
+    player.load = () => events.push('load')
+    f.setPlaybackReader(async (id) => {
+      assert.equal(id, 'delivered')
+      return new Blob(['fixture'], { type: `${mediaKind}/mp4` })
     })
     await f.ready()
-    assert.match(f.elements['selection-detail'].textContent, new RegExp(label))
+    assert.equal(button.hidden, false)
+    assert.equal(button.attributes['aria-controls'], `${mediaKind}-preview`)
+    await f.click('toggle-video-preview')
+    assert.equal(player.hidden, false)
+    assert.match(player.src, /^blob:/)
+    assert.equal(button.attributes['aria-expanded'], 'true')
+
+    f.state.mediaActivity = { id: 'next', mediaKind: 'image', status: 'sent' }
+    f.changeActivity()
+    await f.ready()
+    assert.equal(player.hidden, true)
+    assert.equal(player.src, undefined)
+    assert.equal(button.hidden, true)
+    assert.deepEqual(events, ['play', 'pause', 'load'])
   }
+})
+
+test('a saved image card shows the downloaded filename without an image source label', async () => {
+  const f = fixture({
+    mediaActivity: {
+      id: 'converted-avif',
+      mediaKind: 'image',
+      status: 'sent',
+      imageScope: 'original',
+      filename: 'sample.png',
+    },
+  })
+  await f.ready()
+  assert.equal(f.elements['selection'].textContent, '下载完成 · 图片')
+  assert.equal(f.elements['selection-detail'].textContent, 'sample.png')
 })
 
 test('a Chinese saved filename is never treated as interface copy', async () => {

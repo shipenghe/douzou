@@ -473,25 +473,29 @@ test('an unlabelled delivery failure is reported as a save failure', async () =>
   assert.equal(result.error, '保存失败')
 })
 
-test('AVIF blob is transferred with its detected image type', async () => {
+test('raw AVIF and GIF page blobs are rejected before a download transfer starts', async () => {
   const avif = Buffer.concat([
     Buffer.from([0, 0, 0, 24]),
     Buffer.from('ftypavif'),
     Buffer.alloc(16),
   ])
-  const f = fixture(
-    async () =>
-      new Response(avif, {
+  for (const [bytes, message] of [
+    [avif, '不支持 AVIF'],
+    [Buffer.from('GIF89a'), '不支持 GIF'],
+  ]) {
+    const f = fixture(async () =>
+      new Response(bytes, {
         headers: { 'content-type': 'image/jpeg' },
       })
-  )
-  const result = await f.read('image')
-  assert.equal(result.ok, true)
-  assert.equal(f.sent[0].mime, 'image/avif')
-  assert.deepEqual(Buffer.from(f.sent[1].data, 'base64'), avif)
+    )
+    const result = await f.read('image')
+    assert.equal(result.ok, false)
+    assert.equal(result.error, message)
+    assert.deepEqual(f.sent.map(({ kind }) => kind), ['BLOB_FAIL'])
+  }
 })
 
-test('a PNG blob is transferred unchanged', async () => {
+test('a PNG blob is transferred unchanged with its actual MIME type', async () => {
   const png = Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
     Buffer.from([1, 2, 3]),
@@ -499,9 +503,10 @@ test('a PNG blob is transferred unchanged', async () => {
   const f = fixture(
     async () =>
       new Response(png, {
-        headers: { 'content-type': 'image/png' },
+        headers: { 'content-type': 'image/jpeg' },
       })
   )
   assert.equal((await f.read('image')).ok, true)
+  assert.equal(f.sent[0].mime, 'image/png')
   assert.deepEqual(Buffer.from(f.sent[1].data, 'base64'), png)
 })

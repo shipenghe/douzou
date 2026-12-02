@@ -1069,14 +1069,6 @@
     "message": "Video clip format is unsupported or incomplete",
     "description": "视频片段格式不受支持或数据不完整"
   },
-  "displayedFrame": {
-    "message": "Current view",
-    "description": "当前画面"
-  },
-  "originalFile": {
-    "message": "Original file",
-    "description": "原文件"
-  },
   "extensionName": {
     "message": "DouZou",
     "description": "插件名称"

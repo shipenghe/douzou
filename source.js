@@ -200,10 +200,8 @@
           })
         }
         if (blob.size > 200 * 1024 * 1024) throw new Error('媒体文件过大')
-        if (message.mediaKind === 'image') {
-          const format = await globalThis.__mediaSaverImagePreflight.validate(blob)
-          blob = blob.slice(0, blob.size, `image/${format}`)
-        }
+        if (message.mediaKind === 'image')
+          blob = await globalThis.__mediaSaverImagePreflight.validate(blob)
         const started = await chrome.runtime.sendMessage({
           kind: 'BLOB_META',
           transferId: message.transferId,

@@ -81,7 +81,7 @@ test('QQ Music can select complete bytes before native media metadata loads', ()
   assert.equal(find(origin), null)
 })
 
-test('QQ Music prefers its verified assembled track over a native blob and rejects ambiguous sources', () => {
+test('QQ Music prefers the native player and only falls back to one matching prepared track', () => {
   const song = '/n/ryqq_v2/songDetail/sample'
   let trial = false
   let verifiedTrial = false
@@ -118,19 +118,31 @@ test('QQ Music prefers its verified assembled track over a native blob and rejec
   })
   vm.runInContext(sourceCode, context)
   const find = context.__mediaSaverMediaFallback.audioPlayer
-  assert.equal(find(origin)?.element, prepared)
+  assert.equal(find(origin)?.element, native)
   trial = true
   assert.equal(find(origin)?.element, native)
   verifiedTrial = true
+  assert.equal(find(origin)?.element, native)
+  nativeTracks.push({ ...native })
+  assert.equal(find(origin), null)
+  nativeTracks.pop()
+  native.mediaKeys = {}
+  assert.equal(find(origin), null)
+  delete native.mediaKeys
+  native.readyState = 0
   assert.equal(find(origin)?.element, prepared)
   assembled.push({ ...prepared })
   assert.equal(find(origin), null)
   assembled.pop()
-  nativeTracks.push({ ...native })
+  trial = false
   assert.equal(find(origin), null)
-  nativeTracks.pop()
+  verifiedTrial = false
+  assert.equal(find(origin)?.element, prepared)
+  prepared.getAttribute = () => '/n/ryqq_v2/songDetail/other'
+  assert.equal(find(origin), null)
+  prepared.getAttribute = () => song
   prepared.src = 'https://cdn.example/song.mp3'
-  assert.equal(find(origin)?.element, native)
+  assert.equal(find(origin), null)
 })
 
 test('custom controls select a single hidden native audio inside a compact container', () => {

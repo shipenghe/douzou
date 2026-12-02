@@ -396,13 +396,6 @@ function renderMediaCard() {
           ? '视频片段'
           : ''
         : '',
-      item.mediaKind === 'image'
-        ? item.imageScope === 'displayed'
-          ? '当前画面'
-          : item.imageScope === 'original'
-          ? '原文件'
-          : ''
-        : '',
       item.hasAudio === false ? '无声' : '',
       item.mediaKind === 'audio'
         ? [
@@ -508,15 +501,8 @@ async function refresh() {
       text:
         state.mediaActivity?.status === 'failed'
           ? state.mediaActivity.message || '下载失败'
-          : state.mediaActivity?.status === 'sent'
-          ? state.mediaActivity.message || '已保存到本机'
           : '',
-      kind:
-        state.mediaActivity?.status === 'failed'
-          ? 'error'
-          : state.mediaActivity?.status === 'sent'
-          ? 'success'
-          : 'info',
+      kind: state.mediaActivity?.status === 'failed' ? 'error' : 'info',
     }
   }
   ;[currentTab] = tabs

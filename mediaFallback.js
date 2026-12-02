@@ -146,28 +146,30 @@
     const playing = tracks.filter((audio) => !audio.paused)
     const candidates = playing.length ? playing : tracks
     if (candidates.length > 1) return null
+    const [native] = candidates
+    if (native?.mediaKeys) return null
+    if (native && /^(https?:|blob:)/i.test(native.currentSrc || native.src))
+      return { element: native, anchor, control }
+
+    // Match the native player first. Only use locally assembled bytes for the
+    // current song and playback scope when the native source is unavailable.
     const song = anchor.querySelector?.(
       '.player_music__info a[href*="/songDetail/"]'
     )?.pathname
+    if (!song) return null
     const trial = !!anchor
       .querySelector?.('.player_music__try')
       ?.textContent?.includes('试听')
-    const assembled = song
-      ? [
-          ...document.querySelectorAll(
-            'audio[data-media-saver-qq-audio][data-media-saver-qq-song]'
-          ),
-        ].filter((audio) => audio.getAttribute('data-media-saver-qq-song') === song)
-      : []
-    if (assembled.length > 1) return null
-    const prepared = assembled[0]
-    const element =
-      prepared?.src?.startsWith('blob:') &&
-      prepared.hasAttribute('data-media-saver-qq-trial') === trial
-        ? prepared
-        : candidates[0]
+    const assembled = [
+      ...document.querySelectorAll(
+        'audio[data-media-saver-qq-audio][data-media-saver-qq-song]'
+      ),
+    ].filter((audio) => audio.getAttribute('data-media-saver-qq-song') === song)
+    if (assembled.length !== 1) return null
+    const [element] = assembled
     if (
-      !element ||
+      !element.src?.startsWith('blob:') ||
+      element.hasAttribute('data-media-saver-qq-trial') !== trial ||
       element.mediaKeys ||
       !/^(https?:|blob:)/i.test(element.currentSrc || element.src)
     )
