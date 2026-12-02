@@ -53,7 +53,7 @@ npm run package
 
 <table>
   <tr>
-    <td><a href="https://github.com/shipenghe/forge-anywhere/blob/main/README.en.md"><img src="https://raw.githubusercontent.com/shipenghe/forge-anywhere/main/icons/icon48.png" width="48" height="48" alt="Forge Anywhere"></a></td>
+    <td><a href="https://github.com/shipenghe/forge-anywhere/blob/main/README.en.md"><img src="https://raw.githubusercontent.com/shipenghe/forge-anywhere/main/docs/forge-anywhere-icon.png" width="56" height="56" alt="Forge Anywhere"></a></td>
     <td><strong><a href="https://github.com/shipenghe/forge-anywhere/blob/main/README.en.md">Forge Anywhere</a></strong><br>Send images, videos, and audio from webpages to a Forge or Tusi canvas.</td>
   </tr>
 </table>
