@@ -56,4 +56,8 @@ npm run package
     <td><a href="https://github.com/shipenghe/forge-anywhere/blob/main/README.en.md"><img src="https://raw.githubusercontent.com/shipenghe/forge-anywhere/main/docs/forge-anywhere-icon.png" width="56" height="56" alt="Forge Anywhere"></a></td>
     <td><strong><a href="https://github.com/shipenghe/forge-anywhere/blob/main/README.en.md">Forge Anywhere</a></strong><br>Send images, videos, and audio from webpages to a Forge or Tusi canvas.</td>
   </tr>
+  <tr>
+    <td><a href="https://github.com/shipenghe/geshao-collector/blob/main/README.en.md"><img src="https://raw.githubusercontent.com/shipenghe/geshao-collector/main/icons/icon128.png" width="56" height="56" alt="Geshao Collector"></a></td>
+    <td><strong><a href="https://github.com/shipenghe/geshao-collector/blob/main/README.en.md">Geshao Collector</a></strong><br>Collect audio and lyrics from music websites for your medleys.</td>
+  </tr>
 </table>

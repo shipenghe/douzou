@@ -56,4 +56,8 @@ npm run package
     <td><a href="https://github.com/shipenghe/forge-anywhere#readme"><img src="https://raw.githubusercontent.com/shipenghe/forge-anywhere/main/docs/forge-anywhere-icon.png" width="56" height="56" alt="Forge Anywhere"></a></td>
     <td><strong><a href="https://github.com/shipenghe/forge-anywhere#readme">Forge Anywhere</a></strong><br>把网页图片、视频和音频发送到 Forge 或 Tusi 画布。</td>
   </tr>
+  <tr>
+    <td><a href="https://github.com/shipenghe/geshao-collector#readme"><img src="https://raw.githubusercontent.com/shipenghe/geshao-collector/main/icons/icon128.png" width="56" height="56" alt="歌烧素材助手"></a></td>
+    <td><strong><a href="https://github.com/shipenghe/geshao-collector#readme">歌烧素材助手</a></strong><br>从音乐网页收集音频与歌词，为制作串烧准备素材。</td>
+  </tr>
 </table>
