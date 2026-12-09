@@ -1,4 +1,4 @@
-# DouZou · v0.1.11
+# DouZou · v0.1.12
 
 [简体中文](README.md)
 
@@ -47,7 +47,7 @@ npm test
 npm run package
 ```
 
-`npm run package` creates `dist/DouZou-v0.1.11.zip`. To work from source, run `npm run build` and load the repository root. The committed fixture lets you run regular tests without FFmpeg.
+`npm run package` creates `dist/DouZou-v0.1.12.zip`. To work from source, run `npm run build` and load the repository root. The committed fixture lets you run regular tests without FFmpeg.
 
 ## More extensions
 

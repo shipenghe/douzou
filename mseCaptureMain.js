@@ -46,6 +46,8 @@
   const MAX_PARTS = 4096
   const MAX_SOURCES = 16
   const MAX_SOURCE_URLS = 64
+  const pendingSegmentsMessage =
+    '尚未获取到足够片段，请继续播放或拖动进度条后重试'
   // Some MSE players append a complete moov without a file-type box. This
   // generic brand wraps that unchanged movie metadata for the MP4 parser.
   const defaultFileType = Uint8Array.of(
@@ -98,6 +100,9 @@
       return new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
     return null
   }
+  function boxType(box) {
+    return String.fromCharCode(...box.subarray(4, 8))
+  }
   function isInit(type) {
     return type === 'ftyp' || type === 'moov'
   }
@@ -114,6 +119,23 @@
     freePendingData(track.pendingBox)
     track.pendingBox = null
     track.headerLength = 0
+  }
+  function discardAbortedFragment(track) {
+    // A successful native abort drops an incomplete media segment. Remove its
+    // retained header and following boxes only when there is one open fragment.
+    let orphan = -1
+    for (let index = track.chunks.length - 1; index >= 0; index--) {
+      const type = boxType(track.chunks[index])
+      if (type === 'mdat') break
+      if (type !== 'moof') continue
+      if (orphan >= 0) return
+      orphan = index
+    }
+    if (orphan < 0) return
+    while (track.chunks.length > orphan) {
+      captureBytes -= track.chunks.pop().byteLength
+      captureParts--
+    }
   }
   function forgetInit(track, type) {
     const bytes = track.init.get(type)
@@ -235,11 +257,11 @@
     }
     return true
   }
-  function visibleVideo(video) {
+  function visibleVideoRect(video) {
     if (!video.isConnected || typeof video.getBoundingClientRect !== 'function')
-      return false
+      return null
     const rect = video.getBoundingClientRect()
-    if (!rect || rect.width <= 0 || rect.height <= 0) return false
+    if (!rect || rect.width <= 0 || rect.height <= 0) return null
     if (
       Number.isFinite(window.innerWidth) &&
       Number.isFinite(window.innerHeight) &&
@@ -248,8 +270,8 @@
         rect.left >= window.innerWidth ||
         rect.top >= window.innerHeight)
     )
-      return false
-    if (typeof window.getComputedStyle !== 'function') return false
+      return null
+    if (typeof window.getComputedStyle !== 'function') return null
     for (
       let node = video;
       node && node.nodeType === 1;
@@ -262,17 +284,58 @@
         style.visibility === 'collapse' ||
         Number(style.opacity) === 0
       )
-        return false
+        return null
     }
-    return true
+    return rect
   }
-  function soleVisiblePlayer() {
-    const videos = [...document.querySelectorAll('video')].filter(visibleVideo)
-    if (videos.length !== 1) return null
-    const video = videos[0]
-    const url = video.currentSrc || video.src
-    const source = sourceByUrl.get(url)
-    return source && streams.has(source) ? { video, url, source } : null
+  function foregroundPlayer(players) {
+    const { innerWidth, innerHeight } = window
+    if (
+      !automatic ||
+      !Number.isFinite(innerWidth) ||
+      !Number.isFinite(innerHeight) ||
+      innerWidth <= 0 ||
+      innerHeight <= 0
+    )
+      return null
+    // A scrolling page can leave a sliver of the next player in view.
+    // A visible second player or overlapping preview keeps the choice ambiguous.
+    let foreground = null
+    const neighbors = []
+    for (const { video, rect } of players) {
+      const left = Math.max(rect.left, 0)
+      const top = Math.max(rect.top, 0)
+      const right = Math.min(rect.right, innerWidth)
+      const bottom = Math.min(rect.bottom, innerHeight)
+      const area = (right - left) * (bottom - top)
+      const visibleFraction = area / (rect.width * rect.height)
+      if (video.mediaKeys || !Number.isFinite(visibleFraction)) return null
+      const player = { video, left, top, right, bottom, area }
+      if (visibleFraction > 0.5) {
+        if (foreground) return null
+        foreground = player
+      } else if (visibleFraction > 0 && visibleFraction <= 0.1) {
+        neighbors.push(player)
+      } else return null
+    }
+    if (!foreground) return null
+    const { video, left, top, right, bottom, area } = foreground
+    const source = sourceByUrl.get(video.currentSrc || video.src)
+    if (!source) return null
+    let neighborArea = 0
+    for (const neighbor of neighbors) {
+      const url = neighbor.video.currentSrc || neighbor.video.src
+      if (sourceByUrl.get(url) === source) return null
+      if (
+        left < neighbor.right &&
+        right > neighbor.left &&
+        top < neighbor.bottom &&
+        bottom > neighbor.top
+      )
+        return null
+      neighborArea += neighbor.area
+    }
+    return neighborArea <= area * 0.1 ? video : null
   }
   function clearProvisional() {
     if (provisional) {
@@ -288,7 +351,18 @@
     captureParts = 0
   }
   function updateProvisional(appendingSource = null) {
-    let candidate = soleVisiblePlayer()
+    const videos = document.querySelectorAll('video')
+    const players = []
+    for (const video of videos) {
+      const rect = visibleVideoRect(video)
+      if (rect) players.push({ video, rect })
+    }
+    const video =
+      players.length === 1 ? players[0].video : foregroundPlayer(players)
+    const url = video?.currentSrc || video?.src
+    const source = sourceByUrl.get(url)
+    let candidate =
+      source && streams.has(source) ? { video, url, source } : null
     // Some players append their first segments before attaching the source to
     // a video element. Keep only one unambiguous source provisionally, then
     // verify the real element and URL before any of its bytes can be sent.
@@ -297,7 +371,11 @@
       !candidate &&
       appendingSource &&
       trackedSources.size === 1 &&
-      [...document.querySelectorAll('video')].filter(visibleVideo).length === 0
+      players.length === 0 &&
+      ![...videos].some(
+        (element) =>
+          sourceByUrl.get(element.currentSrc || element.src) === appendingSource
+      )
     )
       candidate = { video: null, url: null, source: appendingSource }
     if (
@@ -341,7 +419,7 @@
       a.appendWindowEnd === b.appendWindowEnd
     )
   }
-  function checkTracks(source, tracks) {
+  function checkTracks(source, tracks, starting = false) {
     if (unsupportedSources.has(source) || tracks.length > 2)
       throw new Error('视频媒体轨道数量过多，暂不支持采集')
     if (tracks.some((track) => track.failure === 'format-change'))
@@ -352,7 +430,7 @@
       tracks.some((track) => !/^(audio|video)\/mp4(?:\s*;|$)/i.test(track.mime))
     )
       throw new Error('视频使用了暂不支持的媒体格式')
-    if (!selected && tracks.some((track) => !captureTiming(track.buffer)))
+    if (starting && tracks.some((track) => !captureTiming(track.buffer)))
       throw new Error('视频使用了暂不支持的播放时间配置')
   }
   URL.createObjectURL = function (object) {
@@ -432,7 +510,10 @@
     SourceBuffer.prototype.abort = function () {
       const result = abort.apply(this, arguments)
       const track = !stopped && buffers.get(this)
-      if (track) resetAppendParser(track)
+      if (track) {
+        resetAppendParser(track)
+        if (!frozenParts) discardAbortedFragment(track)
+      }
       return result
     }
   }
@@ -519,36 +600,40 @@
       (video) => (video.currentSrc || video.src) === url
     )
     if (videos.length !== 1) throw new Error('无法唯一确定视频，请重新选择')
+    const video = videos[0]
+    const source = sourceByUrl.get(url)
     if (selected) {
-      if (
-        !frozenParts &&
-        !failure &&
+      const same =
         selected.url === url &&
-        selected.video === videos[0] &&
-        sourceByUrl.get(url) === selected.source
-      ) {
+        selected.video === video &&
+        selected.source === source
+      if (same && automatic && selected.waitingForSegments && !frozenParts)
+        return { tracks: (streams.get(source) || []).length }
+      if (same && !frozenParts && !failure) {
         const tracks = streams.get(selected.source) || []
         checkTracks(selected.source, tracks)
         return { tracks: tracks.length }
       }
-      throw new Error('已有正在采集的视频，请先停止')
+      if (same || !automatic || frozenParts || !selected.waitingForSegments)
+        throw new Error('已有正在采集的视频，请先停止')
     }
-    const source = sourceByUrl.get(url)
     if (!source)
       throw new Error('无法关联该视频的播放器，可能使用不支持的播放方式')
     const tracks = streams.get(source)
     if (!tracks?.length)
       throw new Error('播放器尚未加载媒体轨道，请先播放视频后重试')
-    checkTracks(source, tracks)
+    checkTracks(source, tracks, true)
     if (tracks.some((track) => !track.init.has('moov') || track.staleInit))
       throw new Error('缺少视频初始化数据，请重新启用采集并刷新页面')
+    // Only a verified replacement may discard an unfrozen automatic capture.
+    if (selected) release()
     const candidate = updateProvisional()
     const useProvisional =
       candidate?.source === source &&
-      candidate.video === videos[0] &&
+      candidate.video === video &&
       candidate.url === url
     if (!useProvisional) clearProvisional()
-    selected = { source, video: videos[0], url }
+    selected = { source, video, url, waitingForSegments: false }
     provisional = null
     failure = ''
     if (!useProvisional) {
@@ -576,22 +661,21 @@
   function wholeFragments(chunks) {
     // appendBoxes already emits complete boxes. A capture can begin with
     // data from an earlier fragment or stop before the next data box arrives.
-    const type = (bytes) => String.fromCharCode(...bytes.subarray(4, 8))
     let start = 0
-    while (start < chunks.length && type(chunks[start]) === 'mdat') start++
+    while (start < chunks.length && boxType(chunks[start]) === 'mdat') start++
     let pending = -1
     let complete = false
     for (let index = start; index < chunks.length; index++) {
       const box = chunks[index]
-      const kind = type(box)
+      const kind = boxType(box)
       if (kind === 'moof') {
-        if (pending >= 0) return null
+        if (pending >= 0) throw new Error('视频片段不连续，请重新采集')
         pending = index
       } else if (kind === 'mdat') {
-        if (pending < 0) return null
+        if (pending < 0) throw new Error('视频片段不连续，请重新采集')
         const header =
           new DataView(box.buffer, box.byteOffset).getUint32(0) === 1 ? 16 : 8
-        if (box.length <= header) return null
+        if (box.length <= header) throw new Error('视频片段数据不完整')
         pending = -1
         complete = true
       }
@@ -602,6 +686,7 @@
   }
   function snapshot() {
     if (!selected) throw new Error('请先选择要采集的视频')
+    selected.waitingForSegments = false
     if (!belongsToSelected({ source: selected.source }) || failure)
       throw new Error(failure || '视频来源已变化')
     const tracks = streams.get(selected.source) || []
@@ -609,8 +694,12 @@
     if (tracks.some((track) => !track.init.has('moov') || track.staleInit))
       throw new Error('缺少视频初始化数据，请重新启用采集并刷新页面')
     const media = tracks.map((track) => wholeFragments(track.chunks))
-    if (media.some((chunks) => !chunks))
-      throw new Error('尚未获取到足够片段，请继续播放或拖动进度条后重试')
+    if (media.some((chunks) => !chunks)) {
+      selected.waitingForSegments = true
+      throw Object.assign(new Error(pendingSegmentsMessage), {
+        code: 'MSE_SEGMENTS_PENDING',
+      })
+    }
     const parts = tracks.map((track, index) => [
       track.init.get('ftyp') || defaultFileType,
       track.init.get('moov'),
@@ -755,6 +844,9 @@
           id,
           ok: false,
           error: error?.message || '视频采集失败',
+          ...(kind === 'SNAPSHOT' && error?.code === 'MSE_SEGMENTS_PENDING'
+            ? { code: 'MSE_SEGMENTS_PENDING' }
+            : {}),
         },
         '*'
       )

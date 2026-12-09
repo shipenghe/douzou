@@ -31,7 +31,9 @@ function setup({
     globalThis.URL = { createObjectURL() { return 'blob:fixture/' + nextUrl++ }, revokeObjectURL() {} }
     globalThis.SourceBuffer = class SourceBuffer {
       constructor() { this.mode='segments'; this.timestampOffset=0; this.appendWindowStart=0; this.appendWindowEnd=Infinity }
-      appendBuffer() { if (this.offsetAfterAppend !== undefined) this.timestampOffset = this.offsetAfterAppend } changeType() {} abort() {}
+      appendBuffer() { if (this.offsetAfterAppend !== undefined) this.timestampOffset = this.offsetAfterAppend }
+      changeType() {}
+      abort() { if (this.failAbort) throw new Error('native abort failed') }
     }
     globalThis.MediaSource = class MediaSource { addSourceBuffer() { return new SourceBuffer() } }
     globalThis.videos = []
@@ -74,6 +76,42 @@ function setup({
   )
   vm.runInContext(script, ctx)
   return (code) => vm.runInContext(code, ctx)
+}
+
+function feed({
+  foregroundTop = 16,
+  neighborTop = 797,
+  neighborLeft = 100,
+  neighborWidth = 440,
+  neighborHeight = 781,
+  alias = false,
+  automatic = true,
+  site = 'https://video.example.org',
+} = {}) {
+  const run = setup({ automatic })
+  run(`
+    window.innerHeight = 813
+    window.location = { origin: ${JSON.stringify(site)}, pathname: '/feed' }
+    function player(url, left, top, width, height) {
+      return visible(url, {
+        getBoundingClientRect: () => ({
+          left, top, right: left + width, bottom: top + height, width, height,
+        }),
+      })
+    }
+    const foregroundSource = new MediaSource()
+    const foregroundUrl = URL.createObjectURL(foregroundSource)
+    const foregroundTrack = foregroundSource.addSourceBuffer('video/mp4')
+    const neighborSource = ${alias} ? foregroundSource : new MediaSource()
+    const neighborUrl = URL.createObjectURL(neighborSource)
+    const neighborTrack = ${alias} ? foregroundTrack : neighborSource.addSourceBuffer('video/mp4')
+    const foreground = player(foregroundUrl, 100, ${foregroundTop}, 440, 781)
+    const neighbor = player(neighborUrl, ${neighborLeft}, ${neighborTop}, ${neighborWidth}, ${neighborHeight})
+    videos.push(foreground, neighbor)
+    foregroundTrack.appendBuffer(concat(box('moov'), box('moof', [21]), box('mdat', [22])))
+    if (!${alias}) neighborTrack.appendBuffer(concat(box('moov'), box('moof', [31]), box('mdat', [32])))
+  `)
+  return run
 }
 
 test('keeps only initialization before selection and captures only selected MediaSource afterward', () => {
@@ -192,6 +230,85 @@ test('ignores hidden or offscreen video elements when identifying the sole visib
     `globalThis.a = new MediaSource(); globalThis.url = URL.createObjectURL(a); globalThis.track = a.addSourceBuffer('video/mp4'); videos.push(visible(url), visible('blob:hidden',{display:'none'}), visible('blob:offscreen',{getBoundingClientRect(){return {left:1100,top:0,right:1200,bottom:100,width:100,height:100}}})); track.appendBuffer(concat(box('ftyp'),box('moov'),box('moof'),box('mdat'))); __mediaSaverMseCapture.select(url)`
   )
   assert.equal(run('__mediaSaverMseCapture.snapshot().tracks.length'), 1)
+})
+
+test('retains the foreground video when only the next player edge is visible', () => {
+  for (const site of ['https://video.example.org', 'https://www.tiktok.com']) {
+    const run = feed({ site })
+    run('__mediaSaverMseCapture.select(foregroundUrl)')
+    const snapshot = run('__mediaSaverMseCapture.snapshot()')
+    assert.equal(snapshot.tracks.length, 1)
+    assert.equal(snapshot.tracks[0].parts.length, 4)
+    assert.equal(run('__mediaSaverMseCapture.read(0, 3, 0, 9).at(-1)'), 22)
+  }
+})
+
+test('does not reuse foreground fragments for a preloaded neighbor', () => {
+  const run = feed()
+  run('__mediaSaverMseCapture.select(neighborUrl)')
+  assert.throws(() => run('__mediaSaverMseCapture.snapshot()'), {
+    code: 'MSE_SEGMENTS_PENDING',
+  })
+  run(
+    "neighborTrack.appendBuffer(concat(box('moof', [41]), box('mdat', [42])))"
+  )
+  assert.equal(run('__mediaSaverMseCapture.snapshot().tracks[0].parts.length'), 4)
+  assert.equal(run('__mediaSaverMseCapture.read(0, 3, 0, 9).at(-1)'), 42)
+})
+
+test('keeps ambiguous or overlapping players out of automatic preselection', () => {
+  for (const options of [
+    { neighborTop: 380 },
+    { neighborTop: 680 },
+    { foregroundTop: -650 },
+    {
+      neighborTop: 100,
+      neighborLeft: 300,
+      neighborWidth: 80,
+      neighborHeight: 60,
+    },
+    { neighborTop: -760 },
+    { neighborTop: 760, foregroundTop: -100, neighborWidth: 1000 },
+    { alias: true },
+    { automatic: false },
+  ]) {
+    const run = feed(options)
+    run('__mediaSaverMseCapture.select(foregroundUrl)')
+    assert.throws(
+      () => run('__mediaSaverMseCapture.snapshot()'),
+      {
+        code: 'MSE_SEGMENTS_PENDING',
+      },
+      JSON.stringify(options)
+    )
+  }
+})
+
+test('discards provisional bytes across a change of the foreground player', () => {
+  const run = feed()
+  run(`
+    foreground.getBoundingClientRect = () => ({left:100, top:-770, right:540, bottom:11, width:440, height:781})
+    neighbor.getBoundingClientRect = () => ({left:100, top:16, right:540, bottom:797, width:440, height:781})
+    neighborTrack.appendBuffer(concat(box('moof', [41]), box('mdat', [42])))
+    __mediaSaverMseCapture.select(neighborUrl)
+    __mediaSaverMseCapture.snapshot()
+  `)
+  assert.equal(run('__mediaSaverMseCapture.read(0, 3, 0, 9).at(-1)'), 42)
+})
+
+test('does not prebuffer a source that is already attached to a hidden video', () => {
+  const run = setup({ automatic: true })
+  run(`
+    const source = new MediaSource(); const url = URL.createObjectURL(source)
+    const track = source.addSourceBuffer('video/mp4')
+    const player = visible(url, { display: 'none' }); videos.push(player)
+    track.appendBuffer(concat(box('moov'), box('moof'), box('mdat')))
+    player.display = 'block'
+    __mediaSaverMseCapture.select(url)
+  `)
+  assert.throws(() => run('__mediaSaverMseCapture.snapshot()'), {
+    code: 'MSE_SEGMENTS_PENDING',
+  })
 })
 
 test('drops older provisional fragments when the shared memory budget would overflow', () => {
@@ -388,6 +505,60 @@ test('a native abort discards split bytes without borrowing the previous initial
   `)
   assert.equal(run('__mediaSaverMseCapture.read(0, 1, 8, 1)[0]'), 11)
   assert.equal(run('__mediaSaverMseCapture.read(0, 3, 8, 1)[0]'), 22)
+})
+
+test('a successful native abort drops only the unfinished trailing fragment', () => {
+  const run = setup({ automatic: true })
+  run(`
+    const source = new MediaSource(); const url = URL.createObjectURL(source)
+    const track = source.addSourceBuffer('video/mp4'); videos.push(visible(url))
+    track.appendBuffer(concat(box('ftyp'), box('moov'), box('moof',[11]), box('mdat',[12])))
+    track.abort()
+    __mediaSaverMseCapture.select(url)
+    track.appendBuffer(concat(box('moof',[21]), box('free',[22]), box('mdat',[23,24]).slice(0,-1)))
+    track.abort()
+    track.appendBuffer(concat(box('moof',[31]), box('mdat',[32])))
+  `)
+  const snapshot = run('__mediaSaverMseCapture.snapshot()')
+  assert.deepEqual(Array.from(snapshot.tracks[0].parts), Array(6).fill(9))
+  assert.deepEqual(
+    Array.from({ length: 4 }, (_, index) =>
+      run(`__mediaSaverMseCapture.read(0, ${index + 2}, 8, 1)[0]`)
+    ),
+    [11, 12, 31, 32]
+  )
+})
+
+test('a failed native abort leaves both the open fragment and its partial data intact', () => {
+  const run = setup()
+  run(`
+    const source = new MediaSource(); const url = URL.createObjectURL(source)
+    const track = source.addSourceBuffer('video/mp4'); videos.push(visible(url))
+    track.appendBuffer(concat(box('ftyp'), box('moov')))
+    __mediaSaverMseCapture.select(url)
+    const data = box('mdat',[21,22])
+    track.appendBuffer(concat(box('moof'), data.slice(0,-1)))
+    track.failAbort = true
+  `)
+  assert.throws(() => run('track.abort()'), /native abort failed/)
+  run('track.appendBuffer(data.slice(-1)); __mediaSaverMseCapture.snapshot()')
+  assert.deepEqual(
+    Array.from(run('__mediaSaverMseCapture.read(0, 3, 8, 2)')),
+    [21, 22]
+  )
+})
+
+test('a native abort cannot conceal multiple consecutive fragment headers', () => {
+  const run = setup()
+  run(`
+    const source = new MediaSource(); const url = URL.createObjectURL(source)
+    const track = source.addSourceBuffer('video/mp4'); videos.push(visible(url))
+    track.appendBuffer(concat(box('ftyp'), box('moov')))
+    __mediaSaverMseCapture.select(url)
+    track.appendBuffer(concat(box('moof'), box('mdat'), box('moof'), box('moof')))
+    track.abort()
+  `)
+  assert.throws(() => run('__mediaSaverMseCapture.snapshot()'), /视频片段不连续/)
 })
 
 test('keeps media with its own movie initialization across repeated init and format changes', () => {
@@ -647,9 +818,115 @@ test('does not freeze until a full moof/mdat pair is available', () => {
   run(
     `globalThis.a = new MediaSource(); globalThis.url = URL.createObjectURL(a); globalThis.track = a.addSourceBuffer('video/mp4'); track.appendBuffer(concat(box('ftyp'),box('moov'))); videos.push({currentSrc:url}); __mediaSaverMseCapture.select(url); track.appendBuffer(box('moof'))`
   )
-  assert.throws(() => run('__mediaSaverMseCapture.snapshot()'), /尚未获取/)
+  assert.throws(() => run('__mediaSaverMseCapture.snapshot()'), {
+    message: '尚未获取到足够片段，请继续播放或拖动进度条后重试',
+    code: 'MSE_SEGMENTS_PENDING',
+  })
+  const reply = run(`(() => {
+    let reply
+    const postMessage = window.postMessage
+    window.postMessage = (message) => { reply = message }
+    try {
+      listeners.get('message')({
+        source: window,
+        data: { __mediaSaverMse: 'request', id: 'snapshot', kind: 'SNAPSHOT' }
+      })
+      return reply
+    } finally {
+      window.postMessage = postMessage
+    }
+  })()`)
+  assert.equal(reply.ok, false)
+  assert.equal(reply.code, 'MSE_SEGMENTS_PENDING')
   run("track.appendBuffer(box('mdat'))")
   assert.equal(run('__mediaSaverMseCapture.snapshot().tracks.length'), 1)
+})
+
+test('keeps a pending automatic capture while another track catches up', () => {
+  const run = setup({ automatic: true })
+  run(`
+    const source = new MediaSource()
+    const url = URL.createObjectURL(source)
+    const video = source.addSourceBuffer('video/mp4')
+    const audio = source.addSourceBuffer('audio/mp4')
+    videos.push(visible(url))
+    video.appendBuffer(concat(box('moov'), box('moof'), box('mdat', [22])))
+    audio.appendBuffer(box('moov'))
+    __mediaSaverMseCapture.select(url)
+  `)
+  assert.throws(() => run('__mediaSaverMseCapture.snapshot()'), {
+    code: 'MSE_SEGMENTS_PENDING',
+  })
+  run(`
+    audio.appendBuffer(concat(box('moof'), box('mdat', [33])))
+    __mediaSaverMseCapture.select(url)
+  `)
+  assert.equal(run('__mediaSaverMseCapture.snapshot().tracks.length'), 2)
+  assert.equal(run('__mediaSaverMseCapture.read(0, 3, 0, 9).at(-1)'), 22)
+  assert.equal(run('__mediaSaverMseCapture.read(1, 3, 0, 9).at(-1)'), 33)
+})
+
+test('does not discard an automatic capture for an invalid replacement', () => {
+  const run = setup({ automatic: true })
+  run(`
+    const source = new MediaSource()
+    const url = URL.createObjectURL(source)
+    const video = source.addSourceBuffer('video/mp4')
+    const other = new MediaSource()
+    const otherUrl = URL.createObjectURL(other)
+    const replacement = other.addSourceBuffer('video/mp4')
+    videos.push(visible(url))
+    video.appendBuffer(concat(box('moov'), box('moof')))
+    __mediaSaverMseCapture.select(url)
+    videos.push(visible(otherUrl))
+  `)
+  assert.throws(() => run('__mediaSaverMseCapture.snapshot()'), {
+    code: 'MSE_SEGMENTS_PENDING',
+  })
+  assert.throws(() => run('__mediaSaverMseCapture.select(otherUrl)'), /初始化/)
+  run(`
+    replacement.appendBuffer(box('moov'))
+    replacement.mode = 'sequence'
+  `)
+  assert.throws(() => run('__mediaSaverMseCapture.select(otherUrl)'), /播放时间配置/)
+  run(`
+    video.appendBuffer(box('mdat', [22]))
+    __mediaSaverMseCapture.select(url)
+  `)
+  assert.equal(run('__mediaSaverMseCapture.snapshot().tracks.length'), 1)
+  assert.equal(run('__mediaSaverMseCapture.read(0, 3, 0, 9).at(-1)'), 22)
+})
+
+test('switches an unfrozen automatic capture to a verified different player', () => {
+  const run = setup({ automatic: true })
+  run(`
+    const source = new MediaSource()
+    const url = URL.createObjectURL(source)
+    const video = source.addSourceBuffer('video/mp4')
+    const other = new MediaSource()
+    const otherUrl = URL.createObjectURL(other)
+    const replacement = other.addSourceBuffer('video/mp4')
+    videos.push(visible(url))
+    video.appendBuffer(concat(box('moov'), box('moof')))
+    __mediaSaverMseCapture.select(url)
+    videos.push(visible(otherUrl))
+    replacement.appendBuffer(box('moov'))
+  `)
+  assert.throws(() => run('__mediaSaverMseCapture.select(otherUrl)'), /已有正在采集/)
+  assert.throws(() => run('__mediaSaverMseCapture.snapshot()'), {
+    code: 'MSE_SEGMENTS_PENDING',
+  })
+  run(`
+    __mediaSaverMseCapture.select(otherUrl)
+    video.appendBuffer(box('mdat', [22]))
+  `)
+  assert.throws(() => run('__mediaSaverMseCapture.snapshot()'), {
+    code: 'MSE_SEGMENTS_PENDING',
+  })
+  run("replacement.appendBuffer(concat(box('moof'), box('mdat', [33])))")
+  assert.equal(run('__mediaSaverMseCapture.snapshot().tracks.length'), 1)
+  assert.equal(run('__mediaSaverMseCapture.read(0, 3, 0, 9).at(-1)'), 33)
+  assert.throws(() => run('__mediaSaverMseCapture.select(url)'), /已有正在采集/)
 })
 
 test('freezes only complete fragment pairs when capture starts or ends between boxes', () => {
@@ -680,5 +957,12 @@ test('does not join captured media across an unpaired internal fragment header',
     videos.push({currentSrc:url}); __mediaSaverMseCapture.select(url);
     track.appendBuffer(concat(box('moof'), box('mdat'), box('moof'), box('moof'), box('mdat')));
   `)
-  assert.throws(() => run('__mediaSaverMseCapture.snapshot()'), /尚未获取/)
+  assert.throws(
+    () => run('__mediaSaverMseCapture.snapshot()'),
+    (error) => {
+      assert.match(error.message, /视频片段不连续/)
+      assert.equal(error.code, undefined)
+      return true
+    }
+  )
 })

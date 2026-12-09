@@ -44,7 +44,7 @@ function fixture(
   let localeListener
   const chrome = {
     runtime: {
-      getManifest: () => ({ version: '0.1.11' }),
+      getManifest: () => ({ version: '0.1.12' }),
       async openOptionsPage() { calls.push('OPEN_OPTIONS') },
       async sendMessage(message) {
         calls.push(message.kind)
@@ -122,7 +122,7 @@ test('popup has no receiving-canvas controls', () => {
 test('download is available without a canvas target', async () => {
   const f = fixture({ selection })
   await f.ready()
-  assert.equal(f.elements['installed-version'].title, '兜走 v0.1.11')
+  assert.equal(f.elements['installed-version'].title, '兜走 v0.1.12')
   assert.equal(f.elements['select-media'].disabled, false)
   assert.equal(f.elements['import-media'].hidden, false)
   assert.equal(f.elements['import-media'].textContent, '下载到本机')

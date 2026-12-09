@@ -1,4 +1,4 @@
-# 兜走 DouZou · v0.1.11
+# 兜走 DouZou · v0.1.12
 
 [English](README.en.md)
 
@@ -47,7 +47,7 @@ npm test
 npm run package
 ```
 
-`npm run package` 生成 `dist/DouZou-v0.1.11.zip`。从源码调试时运行 `npm run build`，再加载仓库根目录。测试使用仓库内的样本，普通测试无需 FFmpeg。
+`npm run package` 生成 `dist/DouZou-v0.1.12.zip`。从源码调试时运行 `npm run build`，再加载仓库根目录。测试使用仓库内的样本，普通测试无需 FFmpeg。
 
 ## 其他插件
 
