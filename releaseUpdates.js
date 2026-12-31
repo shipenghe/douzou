@@ -1,53 +1,62 @@
 ;(() => {
-  // Derive the trusted release source from the installed manifest.
-  const homepage = chrome.runtime.getManifest().homepage_url
-  const repository =
-    typeof homepage === 'string'
-      ? /^https:\/\/github\.com\/([A-Za-z0-9-]+\/[A-Za-z0-9._-]+)\/?$/.exec(
-          homepage
-        )?.[1]
-      : null
-  const cacheKey = repository && `douzouReleaseCheck:${repository}`
-  const latestReleaseUrl = `https://api.github.com/repos/${repository}/releases/latest`
-  const releasesUrl = `https://github.com/${repository}/releases`
+  // Repository IDs survive username changes and reassignment of the old name.
+  const repositoryId = 1465077490
+  const latestReleaseUrl = `https://api.github.com/repositories/${repositoryId}/releases/latest`
+  const cacheKey = `douzouReleaseCheck:${repositoryId}`
   const popupCacheTtl = 5 * 60 * 1000
+  const zipName = (tag) => `DouZou-${tag}.zip`
   let pendingCheck
 
-  async function fetchRelease() {
-    const response = await fetch(latestReleaseUrl, {
-      credentials: 'omit',
-      cache: 'no-cache',
-    })
-    if (!response.ok) return null
-    const { tag_name: tag, draft, prerelease, assets } = await response.json()
+  function releaseLinks(owner, tag) {
     if (
-      draft ||
-      prerelease ||
+      typeof owner !== 'string' ||
+      !/^[A-Za-z0-9-]+$/.test(owner) ||
       typeof tag !== 'string' ||
       !/^v\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(tag)
     )
       return null
-
-    const fileName = `DouZou-${tag}.zip`
-    const downloadUrl = `${releasesUrl}/download/${tag}/${fileName}`
-    if (
-      !Array.isArray(assets) ||
-      !assets.some(
-        (asset) =>
-          asset.name === fileName &&
-          asset.state === 'uploaded' &&
-          asset.browser_download_url === downloadUrl
-      )
-    )
-      return null
-    return { version: tag.slice(1), downloadUrl }
+    const releasesUrl = `https://github.com/${owner}/douzou/releases`
+    return {
+      version: tag.slice(1),
+      downloadUrl: `${releasesUrl}/download/${tag}/${zipName(tag)}`,
+      releaseUrl: `${releasesUrl}/tag/${tag}`,
+    }
   }
 
   async function fetchAndCacheRelease() {
-    const release = await fetchRelease().catch(() => null)
-    if (!release) return null
+    const response = await fetch(latestReleaseUrl, {
+      credentials: 'omit',
+      cache: 'no-cache',
+      redirect: 'error',
+    })
+    if (!response.ok) return null
+    const {
+      tag_name: tag,
+      html_url: page,
+      draft,
+      prerelease,
+      assets,
+    } = await response.json()
+    if (draft !== false || prerelease !== false || typeof page !== 'string')
+      return null
+
+    const owner = /^https:\/\/github\.com\/([^/]+)\//.exec(page)?.[1]
+    const release = releaseLinks(owner, tag)
+    if (
+      !release ||
+      page !== release.releaseUrl ||
+      !Array.isArray(assets) ||
+      !assets.some(
+        (asset) =>
+          asset?.name === zipName(tag) &&
+          asset.state === 'uploaded' &&
+          asset.browser_download_url === release.downloadUrl
+      )
+    )
+      return null
+
     await chrome.storage.local
-      .set({ [cacheKey]: { release, checkedAt: Date.now() } })
+      .set({ [cacheKey]: { owner, tag, checkedAt: Date.now() } })
       .catch(() => {})
     return release
   }
@@ -56,16 +65,17 @@
     if (!recheck && !pendingCheck) {
       const saved = await chrome.storage.local.get(cacheKey).catch(() => ({}))
       const cached = saved[cacheKey]
-      if (
-        !pendingCheck &&
-        cached?.release &&
-        Date.now() - cached.checkedAt < popupCacheTtl
-      )
-        return cached.release
+      const age = Date.now() - cached?.checkedAt
+      if (!pendingCheck && age >= 0 && age < popupCacheTtl) {
+        const release = releaseLinks(cached.owner, cached.tag)
+        if (release) return release
+      }
     }
-    pendingCheck ||= fetchAndCacheRelease().finally(() => {
-      pendingCheck = undefined
-    })
+    pendingCheck ||= fetchAndCacheRelease()
+      .catch(() => null)
+      .finally(() => {
+        pendingCheck = undefined
+      })
     return pendingCheck
   }
 
@@ -79,12 +89,10 @@
   }
 
   globalThis.checkMediaSaverRelease = async (recheck = false) => {
-    if (!repository) return null
     const release = await readRelease(recheck)
     if (!release) return null
     return {
       ...release,
-      releaseUrl: `${releasesUrl}/tag/v${release.version}`,
       available: isNewer(release.version, chrome.runtime.getManifest().version),
     }
   }

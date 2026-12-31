@@ -1,4 +1,4 @@
-# DouZou · v0.1.12
+# DouZou · v0.1.13
 
 [简体中文](README.md)
 
@@ -25,6 +25,8 @@ For **video**, select the player on its playback page. DouZou tries to save the 
 
 ## Update
 
+Starting with v0.1.13, the extension checks for updates using the GitHub repository ID. If an older version stops finding updates after the publisher changes their username, use the download link above to update manually once.
+
 Open Settings and click **Update** next to the version, or download the ZIP from the [latest GitHub release](https://github.com/shipenghe/douzou/releases/latest). Extract it, copy the files inside the new `DouZou` folder over those in your existing extension folder, and click **Reload** on the browser’s extensions page. Keeping the same folder path preserves the extension ID and settings.
 
 If you cannot find the folder, choose **View extension details and installation folder** in Settings. Settings also lets you follow the browser language or choose Simplified Chinese or English.
@@ -47,7 +49,7 @@ npm test
 npm run package
 ```
 
-`npm run package` creates `dist/DouZou-v0.1.12.zip`. To work from source, run `npm run build` and load the repository root. The committed fixture lets you run regular tests without FFmpeg.
+`npm run package` creates `dist/DouZou-v0.1.13.zip`. To work from source, run `npm run build` and load the repository root. The committed fixture lets you run regular tests without FFmpeg.
 
 ## More extensions
 

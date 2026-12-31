@@ -1,4 +1,4 @@
-# 兜走 DouZou · v0.1.12
+# 兜走 DouZou · v0.1.13
 
 [English](README.en.md)
 
@@ -25,6 +25,8 @@
 
 ## 更新
 
+从 v0.1.13 起，插件通过固定的 GitHub 仓库 ID 检查更新。若旧版在发布者改名后无法检查更新，请从上方的下载链接手动更新一次。
+
 打开设置页，点击版本旁的 **更新** 下载新版 ZIP；也可以从 [GitHub 最新发布](https://github.com/shipenghe/douzou/releases/latest) 手动下载。解压后，把新版 `DouZou` 里的文件覆盖到原安装目录，再到浏览器扩展管理页对兜走点击 **重新加载**。保留原目录路径可以保留扩展 ID 和设置。
 
 找不到目录时，可以在设置页点 **查看扩展详情和安装目录**。设置页也可选择跟随浏览器、简体中文或 English。
@@ -47,7 +49,7 @@ npm test
 npm run package
 ```
 
-`npm run package` 生成 `dist/DouZou-v0.1.12.zip`。从源码调试时运行 `npm run build`，再加载仓库根目录。测试使用仓库内的样本，普通测试无需 FFmpeg。
+`npm run package` 生成 `dist/DouZou-v0.1.13.zip`。从源码调试时运行 `npm run build`，再加载仓库根目录。测试使用仓库内的样本，普通测试无需 FFmpeg。
 
 ## 其他插件
 

@@ -254,9 +254,9 @@ test('options open the release page from the ZIP link and show Latest for the cu
   assert.equal(current.nodes['latest-badge'].hidden, false)
 
   const downloadUrl =
-    'https://github.com/shipenghe/douzou/releases/download/v1.0.15/DouZou-v1.0.15.zip'
+    'https://github.com/new-owner/douzou/releases/download/v1.0.15/DouZou-v1.0.15.zip'
   const releaseUrl =
-    'https://github.com/shipenghe/douzou/releases/tag/v1.0.15'
+    'https://github.com/new-owner/douzou/releases/tag/v1.0.15'
   const { nodes, saved, openedUrls } = await openOptions({
     version: '1.0.15',
     available: true,
